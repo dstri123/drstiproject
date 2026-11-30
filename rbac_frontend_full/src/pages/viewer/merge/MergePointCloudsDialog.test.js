@@ -66,7 +66,7 @@ test("confirms project, month and the files to be merged", async () => {
   expect(screen.getByRole("dialog")).toBeInTheDocument();
   expect(screen.getByText("November 2026")).toBeInTheDocument();
   await screen.findByText("scan_02.ply");
-  expect(loadPreview).toHaveBeenCalledWith(2026, 11);
+  expect(loadPreview).toHaveBeenCalledWith(2026, 11, []);
   expect(screen.getByText("Project A")).toBeInTheDocument();
   expect(screen.getByTestId("merge-file-count")).toHaveTextContent("3 point cloud files");
   expect(screen.getByText(/November_2026_Merged_PointCloud\.ply/)).toBeInTheDocument();
@@ -79,7 +79,7 @@ test("Merge starts the job; Cancel and Escape close without merging", async () =
   const user = userEvent.setup();
   const { onStart, onClose } = setup();
   await user.click(await screen.findByRole("button", { name: /Merge 3 point clouds/ }));
-  expect(onStart).toHaveBeenCalledWith({ force: false });
+  expect(onStart).toHaveBeenCalledWith({ force: false, dates: [] });
   await user.click(primary("Cancel"));
   await user.keyboard("{Escape}");
   expect(onClose).toHaveBeenCalledTimes(2);
@@ -116,7 +116,7 @@ test("an up-to-date result can be viewed or regenerated", async () => {
   await user.click(primary(/View merged/));
   expect(onView).toHaveBeenCalledWith(done);
   await user.click(primary(/Regenerate/));
-  expect(onStart).toHaveBeenCalledWith({ force: true });
+  expect(onStart).toHaveBeenCalledWith({ force: true, dates: [] });
 });
 
 test("a stale result is flagged and regeneration is offered", async () => {
@@ -214,4 +214,85 @@ test("the preview refreshes when the tracked job finishes", async () => {
   );
   await waitFor(() => expect(loadPreview).toHaveBeenCalledTimes(2));
   expect(await screen.findByText("Merged point cloud ready.")).toBeInTheDocument();
+});
+
+describe("choosing dates", () => {
+  test("every date is ticked by default; unticking one merges only the rest", async () => {
+    const user = userEvent.setup();
+    const loadPreview = jest.fn((y, m, dates) =>
+      Promise.resolve(preview({ selected_dates: dates || [] })),
+    );
+    const { onStart } = setup({ loadPreview });
+    await screen.findByText("scan_02.ply");
+    expect(screen.getByText("Select the dates to merge.")).toBeInTheDocument();
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes).toHaveLength(3);
+    boxes.forEach((b) => expect(b).toBeChecked());
+
+    await user.click(screen.getByRole("checkbox", { name: /2026-11-10/ }));
+    expect(screen.getByRole("checkbox", { name: /2026-11-10/ })).not.toBeChecked();
+    expect(screen.getByTestId("merge-file-count")).toHaveTextContent("2 point cloud files");
+    await waitFor(() =>
+      expect(loadPreview).toHaveBeenLastCalledWith(2026, 11, ["2026-11-05", "2026-11-15"]),
+    );
+    await user.click(await screen.findByRole("button", { name: /Merge 2 point clouds/ }));
+    expect(onStart).toHaveBeenCalledWith({
+      force: false,
+      dates: ["2026-11-05", "2026-11-15"],
+    });
+
+    // ticking it again is the whole month again
+    await user.click(screen.getByRole("checkbox", { name: /2026-11-10/ }));
+    await waitFor(() => expect(loadPreview).toHaveBeenLastCalledWith(2026, 11, []));
+    expect(await screen.findByRole("button", { name: /Merge 3 point clouds/ })).toBeEnabled();
+  });
+
+  test("no dates ticked: nothing to merge", async () => {
+    const user = userEvent.setup();
+    setup({
+      loadPreview: jest.fn((y, m, dates) => Promise.resolve(preview({ selected_dates: dates || [] }))),
+    });
+    await screen.findByText("scan_02.ply");
+    for (const box of screen.getAllByRole("checkbox")) await user.click(box);
+    expect(screen.getByTestId("merge-file-count")).toHaveTextContent("0 point cloud files");
+    await waitFor(() => expect(primary(/Merge/)).toBeDisabled());
+  });
+
+  test("a result is shown only for the selection it was made from", async () => {
+    const user = userEvent.setup();
+    const done = completed({ selected_dates: ["2026-11-05", "2026-11-15"] });
+    const loadPreview = jest.fn((y, m, dates) =>
+      Promise.resolve(
+        dates?.length
+          ? preview({ selected_dates: dates, latest: done, latest_completed: done })
+          : preview(),
+      ),
+    );
+    // the hook still tracks that job for the month
+    setup({ loadPreview, job: done });
+    await screen.findByText("scan_02.ply");
+    expect(screen.queryByText("Merged point cloud ready.")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: /2026-11-10/ }));
+    expect(await screen.findByText("Merged point cloud ready.")).toBeInTheDocument();
+    expect(primary(/View merged/)).toBeInTheDocument();
+  });
+
+  test("a single date, viewers and running merges show no checkboxes", async () => {
+    const one = [SOURCES[0]];
+    const { unmount } = setup({
+      loadPreview: jest.fn().mockResolvedValue(preview({ sources: one, eligible_count: 1 })),
+    });
+    await screen.findByText("scan_01.las");
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    unmount();
+
+    const v = setup({ loadPreview: jest.fn().mockResolvedValue(preview({ can_merge: false })) });
+    await screen.findByText("scan_02.ply");
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    v.unmount();
+
+    setup({ job: { id: 4, status: "running", progress: 0.2 } });
+    await screen.findByText("scan_02.ply");
+    screen.getAllByRole("checkbox").forEach((b) => expect(b).toBeDisabled());
+  });
 });

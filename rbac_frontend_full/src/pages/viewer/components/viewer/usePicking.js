@@ -206,6 +206,122 @@ export default function usePicking(sceneData, modelData, props) {
     const canvas = rendererRef.current?.domElement;
     if (!canvas) return;
 
+    // Highlights one BIM element and reports it via onElementSelect. Shared
+    // by canvas clicks and by the outliner tree (window.selectBimElementById).
+    const applySelection = (selectedMesh, expressID) => {
+      let subset = null;
+      if (expressID != null) {
+        const subsetMaterial = new THREE.MeshStandardMaterial({
+          color: 0xff0000,
+          transparent: true,
+          opacity: 0.8,
+          depthTest: false,
+          depthWrite: false,
+        });
+        try {
+          subset = bimModel.createSubset({
+            ids: [expressID],
+            material: subsetMaterial,
+            customID: "selectedIfcElement",
+          });
+          subset.userData = {
+            isIfcSelectionSubset: true,
+            expressID,
+          };
+          selectedIfcSubsetRef.current = subset;
+        } catch (err) {
+          console.warn("IFC subset selection failed", err);
+          subset = null;
+        }
+
+        // web-ifc-three's createSubset depends on its internal model
+        // registry, which can get out of sync with the mesh on screen
+        // (e.g. overlapping loads on the shared IFCLoader). Build the
+        // highlight straight from the clicked mesh's per-vertex expressID
+        // instead, so only the clicked element lights up — never the
+        // whole merged IFC mesh.
+        if (!subset) {
+          subset = buildElementHighlight(
+            selectedMesh,
+            expressID,
+            subsetMaterial,
+          );
+          if (subset) {
+            subset.userData = { isIfcSelectionSubset: true, expressID };
+            selectedIfcSubsetRef.current = subset;
+          } else {
+            subsetMaterial.dispose();
+          }
+        }
+      }
+
+      if (!subset) {
+        if (!selectedMesh.userData.originalMaterial && selectedMesh.material) {
+          selectedMesh.userData.originalMaterial = selectedMesh.material;
+        }
+        if (selectedMesh.material) {
+          selectedMesh.material = new THREE.MeshStandardMaterial({
+            color: 0xff0000,
+            transparent: true,
+            opacity: 0.8,
+          });
+        }
+        highlightedRef.current = selectedMesh;
+      }
+
+      const elementType =
+        expressID != null && typeof bimModel?.getIfcType === "function"
+          ? getSafeIfcType(bimModel, expressID)
+          : selectedMesh.type;
+
+      selectedMesh.updateMatrixWorld(true);
+      const worldPos = new THREE.Vector3();
+      const worldQuat = new THREE.Quaternion();
+      const worldScale = new THREE.Vector3();
+      selectedMesh.matrixWorld.decompose(worldPos, worldQuat, worldScale);
+      const worldEuler = new THREE.Euler().setFromQuaternion(
+        worldQuat,
+        "XYZ",
+      );
+
+      const expressOverlapCount =
+        expressID != null
+          ? window.__overlapCountsByExpressID?.get(expressID)
+          : undefined;
+      const meshOverlapCount = window.__overlapCountsByUuid?.get(
+        selectedMesh.uuid,
+      );
+
+      // Same category + display-name derivation the sidebar's "BIM
+      // Element Categories" breakdown uses when it builds its lists
+      // (see setupBimObject in useModelLoader.js) — so the sidebar can
+      // expand the right category and highlight this exact list entry.
+      const category =
+        expressID != null
+          ? categorizeIfcType(elementType)
+          : categorizeElementName(selectedMesh.name);
+      const elementLabel =
+        expressID != null
+          ? `${elementType || "IFC"} #${expressID}`
+          : selectedMesh.name || "Unnamed";
+
+      onElementSelect?.({
+        name: selectedMesh.name || "Unnamed",
+        type: elementType,
+        expressID,
+        category,
+        elementLabel,
+        position: worldPos.toArray(),
+        rotation: [worldEuler.x, worldEuler.y, worldEuler.z],
+        scale: worldScale.toArray(),
+        visible: selectedMesh.visible,
+        overlappingPoints:
+          expressOverlapCount != null
+            ? expressOverlapCount
+            : meshOverlapCount ?? 0,
+      });
+    };
+
     const handleClick = (e) => {
       if (!cameraRef.current) return;
 
@@ -294,7 +410,6 @@ export default function usePicking(sceneData, modelData, props) {
               : ids.find((id) => id != null) ?? null;
           };
 
-          let subset = null;
           let expressID = getExpressID(selectedMesh, faceIndex);
 
           if (
@@ -311,116 +426,7 @@ export default function usePicking(sceneData, modelData, props) {
             }
           }
 
-          if (expressID != null) {
-            const subsetMaterial = new THREE.MeshStandardMaterial({
-              color: 0xff0000,
-              transparent: true,
-              opacity: 0.8,
-              depthTest: false,
-              depthWrite: false,
-            });
-            try {
-              subset = bimModel.createSubset({
-                ids: [expressID],
-                material: subsetMaterial,
-                customID: "selectedIfcElement",
-              });
-              subset.userData = {
-                isIfcSelectionSubset: true,
-                expressID,
-              };
-              selectedIfcSubsetRef.current = subset;
-            } catch (err) {
-              console.warn("IFC subset selection failed", err);
-              subset = null;
-            }
-
-            // web-ifc-three's createSubset depends on its internal model
-            // registry, which can get out of sync with the mesh on screen
-            // (e.g. overlapping loads on the shared IFCLoader). Build the
-            // highlight straight from the clicked mesh's per-vertex expressID
-            // instead, so only the clicked element lights up — never the
-            // whole merged IFC mesh.
-            if (!subset) {
-              subset = buildElementHighlight(
-                selectedMesh,
-                expressID,
-                subsetMaterial,
-              );
-              if (subset) {
-                subset.userData = { isIfcSelectionSubset: true, expressID };
-                selectedIfcSubsetRef.current = subset;
-              } else {
-                subsetMaterial.dispose();
-              }
-            }
-          }
-
-          if (!subset) {
-            if (!selectedMesh.userData.originalMaterial && selectedMesh.material) {
-              selectedMesh.userData.originalMaterial = selectedMesh.material;
-            }
-            if (selectedMesh.material) {
-              selectedMesh.material = new THREE.MeshStandardMaterial({
-                color: 0xff0000,
-                transparent: true,
-                opacity: 0.8,
-              });
-            }
-            highlightedRef.current = selectedMesh;
-          }
-
-          const elementType =
-            expressID != null && typeof bimModel?.getIfcType === "function"
-              ? getSafeIfcType(bimModel, expressID)
-              : selectedMesh.type;
-
-          selectedMesh.updateMatrixWorld(true);
-          const worldPos = new THREE.Vector3();
-          const worldQuat = new THREE.Quaternion();
-          const worldScale = new THREE.Vector3();
-          selectedMesh.matrixWorld.decompose(worldPos, worldQuat, worldScale);
-          const worldEuler = new THREE.Euler().setFromQuaternion(
-            worldQuat,
-            "XYZ",
-          );
-
-          const expressOverlapCount =
-            expressID != null
-              ? window.__overlapCountsByExpressID?.get(expressID)
-              : undefined;
-          const meshOverlapCount = window.__overlapCountsByUuid?.get(
-            selectedMesh.uuid,
-          );
-
-          // Same category + display-name derivation the sidebar's "BIM
-          // Element Categories" breakdown uses when it builds its lists
-          // (see setupBimObject in useModelLoader.js) — so the sidebar can
-          // expand the right category and highlight this exact list entry.
-          const category =
-            expressID != null
-              ? categorizeIfcType(elementType)
-              : categorizeElementName(selectedMesh.name);
-          const elementLabel =
-            expressID != null
-              ? `${elementType || "IFC"} #${expressID}`
-              : selectedMesh.name || "Unnamed";
-
-          onElementSelect?.({
-            name: selectedMesh.name || "Unnamed",
-            type: elementType,
-            expressID,
-            category,
-            elementLabel,
-            position: worldPos.toArray(),
-            rotation: [worldEuler.x, worldEuler.y, worldEuler.z],
-            scale: worldScale.toArray(),
-            visible: selectedMesh.visible,
-            overlappingPoints:
-              expressOverlapCount != null
-                ? expressOverlapCount
-                : meshOverlapCount ?? 0,
-          });
+          applySelection(selectedMesh, expressID);
         }
 
         return;
@@ -462,8 +468,36 @@ export default function usePicking(sceneData, modelData, props) {
       }
     };
 
+    // Select an IFC element by express ID (outliner tree row click): find the
+    // merged mesh that carries it and run the same highlight + metadata path
+    // as a canvas click.
+    const selectById = (expressID) => {
+      if (!bimModel || expressID == null) return false;
+      let target = null;
+      bimModel.traverse((child) => {
+        if (target || !child.isMesh) return;
+        const ids = child.geometry?.attributes?.expressID?.array;
+        if (ids && ids.includes(expressID)) target = child;
+      });
+      if (!target) return false;
+      clearIfcSubset();
+      if (highlightedRef.current) {
+        highlightedRef.current.material =
+          highlightedRef.current.userData.originalMaterial;
+        highlightedRef.current = null;
+      }
+      applySelection(target, expressID);
+      return true;
+    };
+    window.selectBimElementById = selectById;
+
     canvas.addEventListener("click", handleClick);
-    return () => canvas.removeEventListener("click", handleClick);
+    return () => {
+      canvas.removeEventListener("click", handleClick);
+      if (window.selectBimElementById === selectById) {
+        delete window.selectBimElementById;
+      }
+    };
   }, [
     cameraRef,
     rendererRef,
@@ -479,6 +513,7 @@ export default function usePicking(sceneData, modelData, props) {
     onElementSelect,
     sceneRef,
     role,
+    clearIfcSubset,
   ]);
 
   useEffect(() => {

@@ -58,11 +58,13 @@ export default function useMonthlyMerge({ projectId, toast }) {
     [startingKey, projectId],
   );
 
+  // `dates` ("YYYY-MM-DD"[]): only those upload dates; omitted/empty = the
+  // whole month.
   const loadPreview = useCallback(
-    async (year, month) => {
-      const res = await API.get("pointcloud/merge/", {
-        params: { project_id: projectId, year, month },
-      });
+    async (year, month, dates) => {
+      const params = { project_id: projectId, year, month };
+      if (dates?.length) params.dates = dates.join(",");
+      const res = await API.get("pointcloud/merge/", { params });
       const data = res.data || {};
       if (data.running) track(data.running);
       return data;
@@ -71,7 +73,7 @@ export default function useMonthlyMerge({ projectId, toast }) {
   );
 
   const startMerge = useCallback(
-    async (year, month, { force = false } = {}) => {
+    async (year, month, { force = false, dates } = {}) => {
       const key = keyOf(projectId, year, month);
       const existing = jobsRef.current[key];
       if (inFlight.current.has(key) || isActiveMerge(existing)) {
@@ -82,12 +84,9 @@ export default function useMonthlyMerge({ projectId, toast }) {
       const label = monthLabel(year, month);
       const toast = toastRef.current;
       try {
-        const res = await API.post("pointcloud/merge/", {
-          project_id: projectId,
-          year,
-          month,
-          force,
-        });
+        const body = { project_id: projectId, year, month, force };
+        if (dates?.length) body.dates = dates;
+        const res = await API.post("pointcloud/merge/", body);
         const data = res.data || {};
         track(data.merge);
         if (data.reused) {

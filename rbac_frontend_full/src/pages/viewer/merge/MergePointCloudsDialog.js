@@ -54,7 +54,12 @@ const formatDateTime = (value) => {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleString();
 };
 
-function FileList({ items, tone }) {
+// Unique upload dates of `items`, in list order.
+const datesOf = (items) => [...new Set(items.map((f) => f.date).filter(Boolean))];
+
+// `selected` / `onToggle`: when given, each row gets a checkbox for its upload
+// date (all files of a date are merged together).
+function FileList({ items, tone, selected, onToggle, disabled }) {
   return (
     <ul
       style={{
@@ -65,7 +70,9 @@ function FileList({ items, tone }) {
         overflowY: "auto",
       }}
     >
-      {items.map((f) => (
+      {items.map((f) => {
+        const checked = !selected || selected.has(f.date);
+        return (
         <li
           key={f.id}
           style={{
@@ -75,8 +82,25 @@ function FileList({ items, tone }) {
             padding: "4px 0",
             borderTop: "1px solid rgba(148,163,184,0.25)",
             minWidth: 0,
+            opacity: checked ? 1 : 0.5,
           }}
         >
+          {onToggle && (
+            <input
+              type="checkbox"
+              checked={checked}
+              disabled={disabled || !f.date}
+              onChange={() => onToggle(f.date)}
+              aria-label={`Merge point clouds from ${f.date}`}
+              style={{
+                margin: 0,
+                alignSelf: "center",
+                accentColor: ACCENT,
+                cursor: "pointer",
+                flexShrink: 0,
+              }}
+            />
+          )}
           <span style={{ color: "#64748b", flexShrink: 0 }}>{f.date || "—"}</span>
           <span
             style={{
@@ -107,7 +131,8 @@ function FileList({ items, tone }) {
             <span style={{ flexShrink: 0, fontSize: 11 }}>{f.reason}</span>
           )}
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
@@ -127,23 +152,55 @@ export default function MergePointCloudsDialog({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [startError, setStartError] = useState(null);
+  // Upload dates the user wants merged; null until the month's files load,
+  // then every date (the whole month, as before).
+  const [selected, setSelected] = useState(null);
   const primaryRef = useRef(null);
+  const requestRef = useRef(0);
   const label = monthLabel(year, month);
 
+  const allDates = datesOf(preview?.sources || []);
+  const picked = selected ? allDates.filter((d) => selected.has(d)) : allDates;
+  const nothingPicked = allDates.length > 0 && picked.length === 0;
+  // Every date ticked = the whole month (sent as no `dates`).
+  const selectedDates = picked.length < allDates.length ? picked : [];
+  // null while nothing is ticked: there is no selection to preview.
+  const selectionKey = nothingPicked ? null : selectedDates.join(",");
+
   const refresh = useCallback(async () => {
+    if (selectionKey === null) return;
+    const request = ++requestRef.current;
     setLoading(true);
     setLoadError(null);
     try {
-      setPreview(await loadPreview(year, month));
+      const data = await loadPreview(
+        year,
+        month,
+        selectionKey ? selectionKey.split(",") : [],
+      );
+      if (request !== requestRef.current) return; // a newer selection won
+      setPreview(data);
+      setSelected((prev) => prev || new Set(datesOf(data?.sources || [])));
     } catch (err) {
+      if (request !== requestRef.current) return;
       setLoadError(
         err?.response?.data?.error ||
           "Could not load the point clouds for this month.",
       );
     } finally {
-      setLoading(false);
+      if (request === requestRef.current) setLoading(false);
     }
-  }, [loadPreview, year, month]);
+  }, [loadPreview, year, month, selectionKey]);
+
+  const toggleDate = (date) => {
+    setStartError(null);
+    setSelected((prev) => {
+      const next = new Set(prev || allDates);
+      if (next.has(date)) next.delete(date);
+      else next.add(date);
+      return next;
+    });
+  };
 
   useEffect(() => {
     refresh();
@@ -168,27 +225,41 @@ export default function MergePointCloudsDialog({
     if (!loading) primaryRef.current?.focus();
   }, [loading]);
 
-  // Most recent job for the month: the one this session tracks, else what
-  // the server reports.
-  const current = job || preview?.running || preview?.latest || null;
+  // Results are per selection of dates. A running merge is shown whatever
+  // its selection (one merge per month runs at a time).
+  const sameSelection = (m) => (m?.selected_dates || []).join(",") === selectionKey;
+  const tracked = job && (isActiveMerge(job) || sameSelection(job)) ? job : null;
+  const fresh = preview && sameSelection(preview); // preview of this selection
+  // Most recent job for the selection: the one this session tracks, else
+  // what the server reports.
+  const current =
+    tracked || preview?.running || (fresh ? preview.latest : null) || null;
   const running = isActiveMerge(current) ? current : null;
   const failed = current?.status === "failed" ? current : null;
   const completed =
-    current?.status === "completed" ? current : preview?.latest_completed || null;
+    current?.status === "completed"
+      ? current
+      : (fresh && preview.latest_completed) || null;
   const stale = Boolean(completed?.is_stale);
 
   const sources = preview?.sources || [];
   const excluded = preview?.excluded_sources || [];
   const missing = preview?.missing_sources || [];
+  const partial = selectedDates.length > 0 || nothingPicked;
+  const chosen = partial ? sources.filter((s) => selectedDates.includes(s.date)) : sources;
+  const chosenMissing = partial
+    ? missing.filter((s) => selectedDates.includes(s.date))
+    : missing;
   const canMerge = preview?.can_merge !== false;
   const busy = Boolean(running) || starting;
-  const blocked = loading || !!loadError || !sources.length || missing.length > 0;
+  const blocked =
+    loading || !!loadError || !chosen.length || chosenMissing.length > 0;
   const upToDate = completed && !stale;
 
   const start = async (force) => {
     if (busy) return;
     setStartError(null);
-    const res = await onStart({ force });
+    const res = await onStart({ force, dates: selectedDates });
     if (res?.error) setStartError(res);
   };
 
@@ -198,7 +269,7 @@ export default function MergePointCloudsDialog({
       ? "Starting…"
       : completed
         ? "Regenerate"
-        : `Merge ${sources.length || ""} point cloud${sources.length === 1 ? "" : "s"}`;
+        : `Merge ${chosen.length || ""} point cloud${chosen.length === 1 ? "" : "s"}`;
 
   return ReactDOM.createPortal(
     <div
@@ -275,7 +346,9 @@ export default function MergePointCloudsDialog({
           <dd style={{ margin: 0, fontWeight: 600 }}>{label}</dd>
           <dt style={{ color: "#64748b" }}>Files</dt>
           <dd style={{ margin: 0, fontWeight: 600 }} data-testid="merge-file-count">
-            {loading ? "…" : `${sources.length} point cloud file${sources.length === 1 ? "" : "s"}`}
+            {!preview
+              ? "…"
+              : `${chosen.length} point cloud file${chosen.length === 1 ? "" : "s"}`}
           </dd>
         </dl>
 
@@ -309,7 +382,18 @@ export default function MergePointCloudsDialog({
             These files will be registered into one coordinate system and merged
             into <strong>{preview.output_name}</strong>. The original uploads and
             their saved alignments are not changed.
-            <FileList items={sources} tone="source" />
+            {canMerge && allDates.length > 1 && (
+              <div style={{ marginTop: 4, color: "#64748b" }}>
+                Select the dates to merge.
+              </div>
+            )}
+            <FileList
+              items={sources}
+              tone="source"
+              selected={selected}
+              onToggle={canMerge && allDates.length > 1 ? toggleDate : null}
+              disabled={busy}
+            />
           </div>
         )}
 
@@ -415,8 +499,9 @@ export default function MergePointCloudsDialog({
             )}
             {stale && (
               <div style={{ marginTop: 4 }}>
-                Point clouds for {label} were added, replaced or re-aligned after
-                this merge. Regenerate to include the changes.
+                Point clouds for {selectedDates.length ? "the selected dates" : label}{" "}
+                were added, replaced or re-aligned after this merge. Regenerate to
+                include the changes.
               </div>
             )}
           </div>
