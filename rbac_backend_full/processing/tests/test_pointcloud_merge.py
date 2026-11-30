@@ -494,6 +494,55 @@ class MergeApiTests(APITestCase):
         self.assertEqual(second.status, "completed", second.error_message)
         self.assertFalse(self.preview().data["latest_completed"]["is_stale"])
 
+    def test_selected_dates_merge_only_those_files(self):
+        a, b = self.seed_month()
+        c = self.pc("scan_03.ply", ply_bytes(site(8_000, 4, extra=True)), self.nov(15))
+        res = self.post(dates=["2026-11-05", "2026-11-15"])
+        self.assertEqual(res.status_code, 202, res.data)
+        job = PointCloudMerge.objects.get(pk=res.data["merge"]["id"])
+        self.assertEqual(job.status, "completed", job.error_message)
+        self.assertEqual(sorted(job.sources.values_list("id", flat=True)), [a.id, c.id])
+        self.assertEqual(job.selected_dates, ["2026-11-05", "2026-11-15"])
+        self.assertEqual(job.total_source_files, 2)
+        self.assertEqual(res.data["merge"]["selected_dates"], ["2026-11-05", "2026-11-15"])
+
+        # The preview still lists every date; results are per selection.
+        sel = {"project_id": self.project.id, "year": 2026, "month": 11,
+               "dates": "2026-11-15,2026-11-05"}
+        p = self.client.get(MERGE, sel).data
+        self.assertEqual(p["eligible_count"], 3)
+        self.assertEqual(p["selected_dates"], ["2026-11-05", "2026-11-15"])
+        self.assertEqual(p["latest_completed"]["id"], job.id)
+        self.assertFalse(p["latest_completed"]["is_stale"])
+        self.assertIsNone(self.preview().data["latest"])           # whole month: none yet
+
+        # Same selection again: reused. An upload on an unselected date
+        # doesn't make it stale; one on a selected date does.
+        self.assertTrue(self.post(dates=["2026-11-05", "2026-11-15"]).data.get("reused"))
+        self.pc("scan_04.ply", ply_bytes(site(6_000, 5)), self.nov(20))
+        self.assertFalse(self.client.get(MERGE, sel).data["latest_completed"]["is_stale"])
+        self.pc("scan_05.ply", ply_bytes(site(6_000, 6)), self.nov(15))
+        self.assertTrue(self.client.get(MERGE, sel).data["latest_completed"]["is_stale"])
+        self.assertNotIn(b.id, job.sources.values_list("id", flat=True))
+
+    def test_selecting_every_date_is_the_whole_month(self):
+        self.seed_month()
+        res = self.post(dates=["2026-11-05", "2026-11-10"])
+        self.assertEqual(res.status_code, 202)
+        self.assertEqual(res.data["merge"]["selected_dates"], [])
+        self.assertEqual(self.preview().data["latest_completed"]["id"], res.data["merge"]["id"])
+        self.assertTrue(self.post().data.get("reused"))
+
+    def test_bad_or_empty_date_selection(self):
+        self.seed_month()
+        for dates, msg in ((["2026-10-30"], "not in the selected month"),
+                           (["11/05/2026"], "Invalid date"),
+                           (["2026-11-07"], "No point cloud files were uploaded on")):
+            res = self.post(dates=dates)
+            self.assertEqual(res.status_code, 400, dates)
+            self.assertIn(msg, res.data["error"])
+        self.assertFalse(PointCloudMerge.objects.exists())
+
     def test_realignment_also_marks_stale(self):
         a, _ = self.seed_month()
         self.post()

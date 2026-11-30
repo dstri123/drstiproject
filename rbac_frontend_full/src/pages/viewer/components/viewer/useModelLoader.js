@@ -150,6 +150,164 @@ export function categorizeIfcType(ifcType) {
   return IFC_TYPE_CATEGORY_MAP[normalized] || categorizeElementName(normalized);
 }
 
+// ─── IFC spatial tree (Blender/Bonsai-style outliner) ────────────────────────
+const IFC_SPATIAL_TYPES = new Set([
+"IFCPROJECT",
+"IFCSITE",
+"IFCBUILDING",
+"IFCBUILDINGSTOREY",
+"IFCSPACE",
+"IFCFACILITY",
+"IFCFACILITYPART",
+"IFCBRIDGE",
+"IFCROAD",
+"IFCRAILWAY",
+]);
+
+// Words used to turn web-ifc’s upper-case class names back into IfcPascalCase
+// ("IFCBUILDINGSTOREY" -> "IfcBuildingStorey"). Longest match first.
+const IFC_TYPE_WORDS = [
+"distribution", "furnishing", "accessory", "transport", "furniture",
+"building", "covering", "sanitary", "terminal", "standard", "fastener",
+"electric", "fixture", "opening", "railing", "storey", "segment", "fitting",
+"element", "curtain", "chimney", "control", "project", "facility", "virtual",
+"flight", "member", "column", "window", "footing", "bridge", "proxy",
+"system", "device", "plate", "beam", "wall", "slab", "roof", "door", "stair",
+"ramp", "site", "space", "case", "pile", "flow", "zone", "part", "light",
+"road", "type", "grid", "annotation", "assembly", "discrete", "mechanical",
+"shading", "air", "duct", "pipe", "cable", "tank", "pump", "valve", "unit",
+"boiler", "fan", "coil", "heat", "exchanger", "storage", "controller",
+"alarm", "sensor", "actuator", "outlet", "junction", "box", "carrier",
+"tendon", "anchor", "reinforcing", "bar", "mesh", "geographic", "civil",
+"earthworks", "course", "fill", "cut", "rail", "way", "port", "marine",
+"tunnel", "vehicle", "signal", "communications", "appliance", "audio",
+"visual", "lamp", "motor", "connection", "protective", "switching",
+"solar", "spatial", "external", "spatialzone", "group",
+].sort((a, b) => b.length - a.length);
+
+export function prettyIfcType(type) {
+if (!type) return "IfcElement";
+const upper = String(type).toUpperCase();
+if (!upper.startsWith("IFC")) return type;
+let rest = upper.slice(3).toLowerCase();
+let out = "Ifc";
+while (rest.length) {
+const word = IFC_TYPE_WORDS.find((w) => rest.startsWith(w));
+if (word) {
+out += word[0].toUpperCase() + word.slice(1);
+rest = rest.slice(word.length);
+} else {
+// Unknown chunk: capitalise it and stop trying to split.
+out += rest[0].toUpperCase() + rest.slice(1);
+break;
+}
+}
+return out;
+}
+
+const ifcValue = (prop) =>
+prop && typeof prop === "object" && "value" in prop ? prop.value : prop;
+
+// Builds a plain, serialisable outliner tree from the IFC spatial structure:
+// Project > Site > Building > Storey > elements (aggregates nested under their
+// parent, e.g. IfcStair > IfcStairFlight). Element nodes carry label — the
+// same ${IFCTYPE} #${expressID} key the rest of the viewer uses for hide /
+// highlight — and every node carries elementLabels, all geometry-bearing
+// labels in its subtree, so one eye toggle can hide a whole storey.
+// Elements with geometry that aren’t reachable from the spatial structure are
+// collected under a synthetic "Unassigned" node so nothing goes missing.
+export async function buildIfcSpatialTree(model, geometryIds) {
+const manager = model?.ifcManager;
+if (!manager || model.modelID == null) return null;
+const raw = await manager.getSpatialStructure(model.modelID, true);
+if (!raw) return null;
+
+const seen = new Set();
+const labelFor = (id, type) =>
+  `${getSafeIfcType(model, id) || type || "IFC"} #${id}`;
+
+const convert = (n) => {
+const id = n.expressID;
+const type = String(n.type || "").toUpperCase();
+const children = (n.children || []).map(convert).filter(Boolean);
+const isSpatial = IFC_SPATIAL_TYPES.has(type);
+const hasGeometry = geometryIds.has(id);
+if (!isSpatial && !hasGeometry && !children.length) return null;
+seen.add(id);
+
+
+children.sort((a, b) => {
+  if (a.isSpatial !== b.isSpatial) return a.isSpatial ? -1 : 1;
+  if (a.elevation != null && b.elevation != null)
+    return a.elevation - b.elevation;
+  return (
+    a.typeLabel.localeCompare(b.typeLabel) ||
+    a.name.localeCompare(b.name, undefined, { numeric: true })
+  );
+});
+
+const label = hasGeometry ? labelFor(id, type) : null;
+const elementLabels = label ? [label] : [];
+children.forEach((c) => elementLabels.push(...c.elementLabels));
+
+const elevation = Number(ifcValue(n.Elevation));
+return {
+  id,
+  type,
+  typeLabel: prettyIfcType(type),
+  name: String(ifcValue(n.Name) || ifcValue(n.LongName) || "").trim(),
+  elevation:
+    type === "IFCBUILDINGSTOREY" && Number.isFinite(elevation)
+      ? elevation
+      : null,
+  isSpatial,
+  label,
+  elementLabels,
+  children,
+};
+
+};
+
+const root = convert(raw);
+if (!root) return null;
+
+const orphans = [];
+geometryIds.forEach((id) => {
+if (seen.has(id)) return;
+const type = String(getSafeIfcType(model, id) || "IFC").toUpperCase();
+const label = labelFor(id, type);
+orphans.push({
+id,
+type,
+typeLabel: prettyIfcType(type),
+name: "",
+elevation: null,
+isSpatial: false,
+label,
+elementLabels: [label],
+children: [],
+});
+});
+if (orphans.length) {
+orphans.sort((a, b) => a.typeLabel.localeCompare(b.typeLabel) || a.id - b.id);
+const orphanNode = {
+id: "__unassigned",
+type: "UNASSIGNED",
+typeLabel: "Unassigned",
+name: "",
+elevation: null,
+isSpatial: true,
+label: null,
+elementLabels: orphans.map((o) => o.label),
+children: orphans,
+};
+root.children.push(orphanNode);
+root.elementLabels.push(...orphanNode.elementLabels);
+}
+
+return root;
+}
+
 function collectIfcExpressIds(object) {
   const ids = new Set();
   object.traverse((child) => {
@@ -501,6 +659,7 @@ export default function useModelLoader(sceneData, props) {
     pcVisible,
     setBimElementCount,
     setBimCategories, // NEW
+    setBimSpatialTree, // NEW
     onError,
   } = props;
   const { sceneReady } = sceneData;
@@ -737,6 +896,7 @@ export default function useModelLoader(sceneData, props) {
       setBimModel(null);
       setBimElementCount?.(0);
       setBimCategories?.({}); // NEW
+      setBimSpatialTree?.(null); // NEW
     }
     if (!bimFile) return;
     if (!isValidBIM(bimFile)) {
@@ -846,6 +1006,21 @@ export default function useModelLoader(sceneData, props) {
         categories[cat] = names.sort((a, b) => a.localeCompare(b));
       });
       setBimCategories?.(categories);
+      // Blender-style outliner: resolve the IFC spatial structure in the
+      // background (queued behind any in-flight parse on the shared loader).
+      // On failure the sidebar falls back to the flat category list.
+      if (isIfcModel && expressIDs?.length && setBimSpatialTree) {
+        const geometryIds = new Set(expressIDs);
+        const job = ifcLoadQueue.then(() =>
+          buildIfcSpatialTree(object, geometryIds),
+        );
+        ifcLoadQueue = job.catch(() => {});
+        job
+          .then((tree) => {
+            if (!isCancelled) setBimSpatialTree(tree);
+          })
+          .catch((e) => console.warn("[BIM] spatial tree build failed", e));
+      }
       console.log("Category Counts:", categoryCounts);
       // If a saved transform exists, apply it exactly as-saved.
       // Otherwise auto-orient and center the model in the scene.
@@ -1104,16 +1279,21 @@ export default function useModelLoader(sceneData, props) {
               const pBox = new THREE.Box3().setFromObject(points);
               const pCenter = pBox.getCenter(new THREE.Vector3());
               points.position.sub(pCenter);
-              points.updateMatrixWorld(true);
-              const centroidShift = new THREE.Matrix4().makeTranslation(
-                -geomCentroid.x,
-                -geomCentroid.y,
-                -geomCentroid.z,
-              );
-              points.userData.rawToWorld = points.matrixWorld
-                .clone()
-                .multiply(centroidShift);
-            }
+              }
+            // Snapshot raw -> world at load time, for BOTH the saved-transform
+            // and auto-placed paths (cameras from images.txt are in raw file
+            // coords and are placed with this; it used to be set only on the
+            // auto-placed path, so saved projects dropped cameras far away).
+            points.updateMatrixWorld(true);
+            const centroidShift = new THREE.Matrix4().makeTranslation(
+              -geomCentroid.x,
+              -geomCentroid.y,
+              -geomCentroid.z,
+            );
+            points.userData.rawToWorld = points.matrixWorld
+              .clone()
+              .multiply(centroidShift);
+           
             sceneRef.current.add(points);
             setPcModel(points);
             initialTransformsRef.current.set(points, {
@@ -1338,6 +1518,7 @@ export default function useModelLoader(sceneData, props) {
       setBimModel(null);
       setBimElementCount?.(0);
       setBimCategories?.({}); // NEW
+      setBimSpatialTree?.(null); // NEW
     }
     // eslint-disable-next-line
   }, [bimFile, bimModel, sceneReady]);

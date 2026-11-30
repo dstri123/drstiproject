@@ -101,6 +101,26 @@ describe("useMonthlyMerge", () => {
     expect(API.post).toHaveBeenCalledTimes(1);
   });
 
+  test("selected dates are sent with the preview and the merge", async () => {
+    API.get.mockResolvedValue({ data: {} });
+    API.post.mockResolvedValue({ data: { merge: job() } });
+    const { result } = setup();
+    await act(async () => {
+      await result.current.loadPreview(2026, 11, ["2026-11-01", "2026-11-10"]);
+      await result.current.startMerge(2026, 11, { dates: ["2026-11-01", "2026-11-10"] });
+    });
+    expect(API.get).toHaveBeenCalledWith("pointcloud/merge/", {
+      params: { project_id: 7, year: 2026, month: 11, dates: "2026-11-01,2026-11-10" },
+    });
+    expect(API.post).toHaveBeenCalledWith("pointcloud/merge/", {
+      project_id: 7,
+      year: 2026,
+      month: 11,
+      force: false,
+      dates: ["2026-11-01", "2026-11-10"],
+    });
+  });
+
   test("reused and already-running responses are reported", async () => {
     const { result } = setup();
     API.post.mockResolvedValueOnce({

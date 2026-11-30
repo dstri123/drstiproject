@@ -1,4 +1,5 @@
 import React, { useRef, useState, useMemo, useEffect } from "react";
+import BimOutliner from "./BimOutliner";
 import { X, Eye, EyeOff, Trash2 } from "lucide-react";
 import ElementMetadata from "../components/metadata/ElementMetadata";
 import IssuesPanel from "../issues/IssuesPanel";
@@ -61,6 +62,9 @@ export default function ContextPanel(props) {
     bimCategories = {},
     hiddenElementNames,
     onToggleElementVisibility,
+    bimSpatialTree,
+    onSetElementsVisibility,
+    onSelectBimElement,
     bimPoints,
     pcPoints,
     sectionBoxActive,
@@ -125,16 +129,23 @@ export default function ContextPanel(props) {
       names.forEach((n) => nameToCategory.set(n, category));
     });
 
-    const counts = new Map();
+    // category -> [{ name, count }] (count = overlapping points, may be null)
+    const groups = new Map();
     overlapElementNames.forEach((item) => {
       // CHANGED — item is now {name, count}, not a plain string.
       const name = typeof item === "string" ? item : item.name;
+      const pts = typeof item === "string" ? null : item.count;
       const cat = nameToCategory.get(name) || "Other";
-      counts.set(cat, (counts.get(cat) || 0) + 1);
+      if (!groups.has(cat)) groups.set(cat, []);
+      groups.get(cat).push({ name, count: pts });
     });
 
-    return Array.from(counts.entries())
-      .map(([category, count]) => ({ category, count }))
+    return Array.from(groups.entries())
+      .map(([category, items]) => ({
+        category,
+        count: items.length,
+        items: [...items].sort((a, b) => (b.count ?? 0) - (a.count ?? 0)),
+      }))
       .sort((a, b) => b.count - a.count);
   }, [overlapElementNames, bimCategories]);
 
@@ -198,9 +209,25 @@ export default function ContextPanel(props) {
                 marginBottom: 10,
               }}
             >
-              {/* NEW — BIM element category breakdown (Walls, Floors, etc.) */}
-              {bimFile && Object.keys(bimCategories).length > 0 && (
+             {/* NEW — BIM element category breakdown (Walls, Floors, etc.) */}
+              {/* IFC: Blender-style spatial outliner */}
+              {bimFile && bimSpatialTree && (
                 <>
+                  <SectionLabel text="Outliner" />
+                  <BimOutliner
+                    tree={bimSpatialTree}
+                    hiddenNames={hiddenElementNames}
+                    onSetVisibility={onSetElementsVisibility}
+                    selectedExpressID={selectedElement?.expressID ?? null}
+                    onSelect={onSelectBimElement}
+                  />
+                </>
+              )}
+              {/* FBX (no spatial structure): flat category breakdown */}
+              {bimFile &&
+                !bimSpatialTree &&
+                Object.keys(bimCategories).length > 0 && (
+                  <>
                   <SectionLabel text="BIM Element Categories" />
                   <div
                     style={{
@@ -430,42 +457,14 @@ export default function ContextPanel(props) {
                     background: "#fff",
                   }}
                 >
-                  {overlapByCategory.map(({ category, count }, i) => (
-                    <div
+                  {overlapByCategory.map(({ category, count, items }, i) => (
+                    <OverlapCategoryDropdown
                       key={category}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        padding: "6px 9px",
-                        borderBottom:
-                          i < overlapByCategory.length - 1
-                            ? "1px solid #f1f5f9"
-                            : "none",
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 600,
-                          color: "#374151",
-                        }}
-                      >
-                        {category}
-                      </span>
-                      <span
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 700,
-                          color: "#16a34a",
-                          background: "#f0fdf4",
-                          borderRadius: 999,
-                          padding: "1px 8px",
-                        }}
-                      >
-                        {count}
-                      </span>
-                    </div>
+                      category={category}
+                      count={count}
+                      items={items}
+                      isLast={i === overlapByCategory.length - 1}
+                    />
                   ))}
                 </div>
               </div>
@@ -1262,6 +1261,107 @@ function CategoryDropdown({
               </li>
             );
           })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// Collapsible "Overlap by Category" row: header shows the category and how
+// many of its elements overlap; expanding lists those elements with their
+// overlapping point counts.
+function OverlapCategoryDropdown({ category, count, items, isLast }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div style={{ borderBottom: isLast ? "none" : "1px solid #f1f5f9" }}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        style={{
+          width: "100%",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "6px 9px",
+          background: "#fff",
+          border: "none",
+          cursor: "pointer",
+        }}
+      >
+        <span style={{ fontSize: 11, fontWeight: 600, color: "#374151" }}>
+          {category}
+        </span>
+        <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <span
+            style={{
+              fontSize: 11,
+              fontWeight: 700,
+              color: "#16a34a",
+              background: "#f0fdf4",
+              borderRadius: 999,
+              padding: "1px 8px",
+            }}
+          >
+            {count}
+          </span>
+          <span style={{ fontSize: 9, color: "#9ca3af" }}>
+            {open ? "▾" : "▸"}
+          </span>
+        </span>
+      </button>
+      {open && (
+        <ul
+          style={{
+            listStyle: "none",
+            margin: 0,
+            padding: "0 0 6px 0",
+            background: "#fafafa",
+            maxHeight: 220,
+            overflowY: "auto",
+          }}
+        >
+          {items.map(({ name, count: pts }, i) => (
+            <li
+              key={`${name}-${i}`}
+              title={name}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 6,
+                padding: "4px 8px 4px 14px",
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 10.5,
+                  color: "#4b5563",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  minWidth: 0,
+                }}
+              >
+                {name}
+              </span>
+              {pts != null && (
+                <span
+                  style={{
+                    flexShrink: 0,
+                    fontSize: 10,
+                    fontWeight: 700,
+                    color: "#0891b2",
+                    background: "#ecfeff",
+                    borderRadius: 999,
+                    padding: "1px 7px",
+                  }}
+                >
+                  {pts.toLocaleString()} pts
+                </span>
+              )}
+            </li>
+          ))}
         </ul>
       )}
     </div>

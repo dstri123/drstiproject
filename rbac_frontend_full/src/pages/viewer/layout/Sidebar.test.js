@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent, act } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, act, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ContextPanel from "./Sidebar";
 
@@ -205,7 +205,7 @@ describe("models panel", () => {
     ).toBeDisabled();
   });
 
-  test("overlapping elements list with counts and per-category tally", () => {
+  test("overlapping elements list with counts and per-category tally", async () => {
     renderPanel("models", {
       overlapElementNames: [
         { name: "Wall #1", count: 1200 },
@@ -220,7 +220,15 @@ describe("models panel", () => {
     expect(screen.getByText(`${(1200).toLocaleString()} pts`)).toBeInTheDocument();
     expect(screen.getByText("3. Slab #3")).toBeInTheDocument();
     const cats = screen.getByText("Overlap by Category").nextElementSibling;
-    expect(cats.textContent).toBe("Walls2Slabs1Other1");
+    expect(cats.textContent).toBe("Walls2▸Slabs1▸Other1▸");
+    // Expanding a category lists its overlapping elements with point counts.
+    const wallsHeader = within(cats).getByRole("button", { name: /Walls/ });
+    await userEvent.click(wallsHeader);
+    expect(wallsHeader).toHaveAttribute("aria-expanded", "true");
+    expect(within(cats).getByText("Wall #1")).toBeInTheDocument();
+    expect(within(cats).getByText("Wall #2")).toBeInTheDocument();
+    expect(within(cats).getByText("5 pts")).toBeInTheDocument();
+    expect(within(cats).queryByText("Slab #3")).not.toBeInTheDocument();
   });
 
   test("BIM categories open, highlight the selected element and toggle visibility", async () => {

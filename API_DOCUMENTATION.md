@@ -320,10 +320,12 @@ Response: 204 No Content
 **Supported Formats:** `.e57`, `.las`, `.laz`, `.pts`, `.xyz`, `.ply`
 
 ### Preview a Monthly Merge
-Lists the point clouds of one project/month that a merge would use, plus the
-latest merge for that month and whether it is out of date.
+Lists all point clouds of one project/month (so the user can pick dates), plus
+the latest merge of the selected dates and whether it is out of date. `dates`
+is optional (comma-separated `YYYY-MM-DD`); omitted, or every upload date of
+the month, means the whole month.
 ```
-GET /pointcloud/merge/?project_id=7&year=2026&month=11
+GET /pointcloud/merge/?project_id=7&year=2026&month=11&dates=2026-11-05,2026-11-15
 Authorization: Bearer {access_token}
 
 Response: 200 OK
@@ -335,17 +337,21 @@ Response: 200 OK
   "excluded_sources": [],      // unreadable formats (E57, PLZ), left out
   "missing_sources": [],       // files missing from storage — block merging
   "eligible_count": 3,
+  "selected_dates": ["2026-11-05", "2026-11-15"],  // [] = whole month
   "can_merge": true,           // false for read-only viewer accounts
-  "running": null,             // queued/running merge, if any
-  "latest": {...},             // most recent merge (any status)
+  "running": null,             // queued/running merge of the month, if any
+  "latest": {...},             // most recent merge of this selection (any status)
   "latest_completed": {..., "is_stale": false}
 }
 ```
 
 ### Start a Monthly Merge
-Merges every readable point cloud of the project dated in that month into one
-registered, voxel-downsampled PLY, in the background. Original files and their
-saved transforms are never modified; the result is not a per-date upload.
+Merges the readable point clouds of the project uploaded on the selected dates
+of that month (every date when `dates` is omitted) into one registered,
+voxel-downsampled PLY, in the background. Original files and their saved
+transforms are never modified; the result is not a per-date upload. Results,
+reuse and out-of-date checks are per selection of dates; one merge per month
+runs at a time.
 ```
 POST /pointcloud/merge/
 Authorization: Bearer {access_token}
@@ -355,6 +361,7 @@ Content-Type: application/json
   "project_id": 7,
   "year": 2026,
   "month": 11,
+  "dates": ["2026-11-05", "2026-11-15"],  // optional; omitted = whole month
   "force": false,        // true = regenerate even if an up-to-date result exists
   "voxel_size": null     // optional override, in point-cloud units
 }
@@ -362,7 +369,7 @@ Content-Type: application/json
 Response: 202 Accepted   {"merge": {"id": 12, "status": "queued", ...}}
 Response: 200 OK         {"merge": {...}, "already_running": true}   // no duplicate job
 Response: 200 OK         {"merge": {...}, "reused": true}            // sources unchanged
-Response: 400            {"error": "...", "failed_sources": [...]}  // empty month / missing files
+Response: 400            {"error": "...", "failed_sources": [...]}  // empty month / no files on those dates / bad date / missing files
 Response: 403            not assigned to the project, or a viewer account
 ```
 

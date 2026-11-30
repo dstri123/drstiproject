@@ -101,6 +101,11 @@ BOUNDARY_MIN_POINTS = 30          # points needed where adjoining extents meet
 BOUNDARY_MIN_FITNESS = 0.45       # overlap where adjoining extents meet
 LOCAL_OPT_TOLERANCE = 0.97        # a nearby shift may not beat the pose by more than 3 %
 SHIFT_TOLERANCE_VOXELS = 2.0      # ...unless it is within this distance (unresolvable)
+# Partly overlapping scans (e.g. neighbouring areas of one site): overlap is
+# judged on the points that land near the reference, not on the whole scan.
+REGION_RADIUS_VOXELS = 3.0        # "near the reference" = within this distance
+MIN_REGION_FITNESS = 0.70         # share of those points matching it point-to-plane
+MIN_REGION_SHARE = 0.15           # ...and they must be at least this share of the scan
 
 # Common unit conversions between scans: mm, cm, ft, in <-> m (and inverse).
 UNIT_FACTORS = {
@@ -533,6 +538,51 @@ def boundary_fit(T, src, ref, ref_tree, ref_normals, threshold):
     return fit, rmse, n
 
 
+def soft_plane_score(T, pts, ref, ref_tree, ref_normals, threshold):
+    """Mean Gaussian weight of the point-to-plane distances (sigma = a third
+    of a registration voxel) for points within 2*threshold of the
+    reference: highest when the surfaces coincide, falling off smoothly."""
+    moved = apply(T, pts)
+    d, idx = ref_tree.query(moved, k=1, workers=-1)
+    plane = np.abs(np.einsum("ij,ij->i", moved - ref[idx], ref_normals[idx]))
+    sigma = threshold / 4.5
+    w = np.exp(-0.5 * (plane / sigma) ** 2) * (d <= 2 * threshold)
+    return float(w.mean()) if len(w) else 0.0
+
+
+def accept_partial(T, pts, ref, ref_tree, ref_normals, voxel, threshold, rng=None):
+    """Judge pose T (not refined: ICP slides partly overlapping scans) for a
+    scan that only partly overlaps the reference, e.g. a neighbouring area
+    of the same site. Overlap is measured on the overlap region — the scan's
+    points that land within 2*threshold of a reference point — using the
+    point-to-plane test. Unlike the bounding-box band it skips areas inside
+    the reference's extent that the reference never scanned (occluded or
+    cropped away).
+
+    Accepted when the region is a real share of the scan, matches closely,
+    and no nearby shift of the SAME region points fits better (re-selecting
+    the region per shift would reward pushing the scan into the reference).
+    Returns (fitness, rmse, share) or None."""
+    d, _ = ref_tree.query(apply(T, pts), k=1, workers=-1)
+    region = pts[d <= REGION_RADIUS_VOXELS * voxel]
+    share = len(region) / max(len(pts), 1)
+    if len(region) < BOUNDARY_MIN_POINTS or share < MIN_REGION_SHARE:
+        return None
+    if len(region) > 4_000:
+        region = region[(rng or np.random.default_rng(0)).choice(len(region), 4_000,
+                                                                  replace=False)]
+    fit, rmse = plane_fit(T, region, ref, ref_tree, ref_normals, threshold)
+    if fit < MIN_REGION_FITNESS or rmse > MAX_RMSE_VOXELS * voxel:
+        return None
+    # The inlier count is flat while every point is within the inlier band, so
+    # a pose a voxel or so off ties with the true one; this smooth score peaks
+    # at the true pose instead.
+    score = lambda X: soft_plane_score(X, region, ref, ref_tree, ref_normals, threshold)  # noqa: E731
+    if not is_best_nearby(score, T, voxel):
+        return None
+    return fit, rmse, share
+
+
 def reverse_fit(T, src, ref, threshold):
     """Overlap seen from the reference: of the reference points inside the
     region the moved source covers, the share the source explains. A wrong
@@ -580,11 +630,15 @@ def _global_registration(src, ref, ref_tree, voxel, rng, base):
     return T, fit, -neg_rmse, ambiguous
 
 
-def register_source(src, ref, ref_tree, voxel, saved_T, unit, rng, dense=None):
+def register_source(src, ref, ref_tree, voxel, saved_T, unit, rng, dense=None,
+                    frame_T=None):
     """Find raw -> output-frame transform for one source sample.
 
     src: voxelised sample (raw units); dense: the full random sample, used
     for the boundary test (thin regions need more points).
+    frame_T: the reference scan's raw -> output transform. A scan without a
+    saved alignment is first assumed to share the reference's raw
+    coordinates (identity when the reference has no saved alignment).
     Returns dict(T, method, fitness, rmse, accepted, note)."""
     threshold = EVAL_THRESHOLD_VOXELS * voxel
     tried = []
@@ -603,12 +657,24 @@ def register_source(src, ref, ref_tree, voxel, saved_T, unit, rng, dense=None):
                         accepted=True,
                         note="Saved alignment refined by ICP for the merge "
                              "(the saved transform itself was not changed).")
+        # The scan may only partly overlap the others: judge the overlap region.
+        part = accept_partial(saved_T, src if dense is None else dense, ref, ref_tree,
+                              estimate_normals(ref, ref_tree), voxel, threshold, rng)
+        if part:
+            return dict(T=saved_T, method="saved_transform", fitness=part[0], rmse=part[1],
+                        accepted=True, overlap_basis="overlap_region", region_share=part[2],
+                        note="Saved viewer alignment reused unchanged; the scan partly "
+                             f"overlaps the others ({part[2]:.0%} of it) and matches there.")
         best = max(tried, key=lambda t: (t[2], -t[3]))
         return dict(T=best[1], method=best[0], fitness=best[2], rmse=best[3], accepted=False,
                     note="The saved alignment does not overlap the other scans of this "
                          "month. Re-check this scan's alignment in the viewer and save it again.")
 
     base = _scale(unit)
+    if frame_T is not None:
+        # `unit` was measured against the output frame, which already carries
+        # the reference's own scale.
+        base = frame_T @ _scale(unit / max(_uniform_scale(frame_T), 1e-12))
 
     # (a) Already in a common coordinate system, overlapping: ICP fine-tune.
     fit, rmse = evaluate(base, src, ref_tree, threshold)
@@ -643,6 +709,20 @@ def register_source(src, ref, ref_tree, voxel, saved_T, unit, rng, dense=None):
                         note="Already in the same coordinate system; the scans adjoin, so "
                              "overlap was measured along their shared boundary (position "
                              f"verified to within {tol:.3g} units).")
+
+    # (b2) Already in a common coordinate system and partly overlapping
+    # (neighbouring areas of one site): judge the raw pose on the overlap
+    # region only — most of the scan covers ground the reference doesn't.
+    # No ICP, as in (b): with partial overlap it can slide the scan.
+    part = accept_partial(base, dense, ref, ref_tree, ref_normals, voxel, threshold, rng)
+    if part:
+        tol = SHIFT_TOLERANCE_VOXELS * voxel
+        return dict(T=base, method="common_coordinates_partial", fitness=part[0],
+                    rmse=part[1], accepted=True, overlap_basis="overlap_region",
+                    region_share=part[2], verified_within=tol,
+                    note="Already in the same coordinate system; the scan partly overlaps "
+                         f"the others ({part[2]:.0%} of it), so overlap was measured there "
+                         f"(position verified to within {tol:.3g} units).")
 
     # (c) Different frame: FPFH + RANSAC + ICP, with stricter acceptance since
     # there is no prior to fall back on.
@@ -919,7 +999,8 @@ def merge_point_clouds(sources, output_path, *, max_output_points=DEFAULT_MAX_OU
         src_scale = unit if saved_raw[src["id"]] is None else _uniform_scale(saved_raw[src["id"]])
         src_ds = voxel_downsample(sample, reg_voxel / max(src_scale, 1e-12))
         res = register_source(src_ds, ref_cloud, ref_tree, reg_voxel,
-                              saved_raw[src["id"]], unit, rng, dense=sample)
+                              saved_raw[src["id"]], unit, rng, dense=sample,
+                              frame_T=ref_T)
         entry = {
             "id": src["id"], "name": src["name"], "date": src.get("date"),
             "role": "source", "method": res["method"],
@@ -929,6 +1010,8 @@ def merge_point_clouds(sources, output_path, *, max_output_points=DEFAULT_MAX_OU
             "accepted": res["accepted"], "points": scans[src["id"]]["count"],
             "overlap_basis": res.get("overlap_basis", "global"),
             "verified_within": res.get("verified_within"),
+            "region_share": (round(res["region_share"], 4)
+                             if res.get("region_share") is not None else None),
             "reverse_fitness": (round(res["reverse_fitness"], 4)
                                 if res.get("reverse_fitness") is not None else None),
             "note": res["note"],
@@ -1023,12 +1106,16 @@ def source_ext(pc):
     return os.path.splitext(pc.file.name or "")[1].lower()
 
 
-def month_sources(project_id, year, month):
-    """All point clouds of a project dated within the month, oldest first."""
+def month_sources(project_id, year, month, dates=None):
+    """Point clouds of a project dated within the month, oldest first —
+    only those uploaded on `dates` ("YYYY-MM-DD" strings) when given."""
     from projects.models import PointCloudData
-    return list(PointCloudData.objects.filter(
+    qs = PointCloudData.objects.filter(
         project_id=project_id, date__year=year, date__month=month,
-    ).order_by("date", "id"))
+    )
+    if dates:
+        qs = qs.filter(date__in=dates)
+    return list(qs.order_by("date", "id"))
 
 
 def classify_sources(pcs):
