@@ -767,6 +767,9 @@ export default function ViewerPage({
   const [highlightOverlap, setHighlightOverlap] = useState(false);
   const [bimElementCount, setBimElementCount] = useState(0);
   const [bimCategories, setBimCategories] = useState({}); // NEW
+  // IFC spatial hierarchy (Project > Site > Building > Storey > elements)
+  // for the Blender-style outliner; null for FBX / until it resolves.
+  const [bimSpatialTree, setBimSpatialTree] = useState(null);
   const [overlapElementCount, setOverlapElementCount] = useState(0);
   const [overlapElementNames, setOverlapElementNames] = useState([]); // NEW
   // Per-element overlap point counts ({byUuid, byExpressID}) reported by
@@ -782,6 +785,14 @@ export default function ViewerPage({
       const next = new Set(prev);
       if (next.has(name)) next.delete(name);
       else next.add(name);
+      return next;
+    });
+  }, []);
+  // Bulk show/hide for an outliner branch (a whole storey, IfcStair, etc.).
+  const setElementsVisibility = useCallback((names, visible) => {
+    setHiddenElementNames((prev) => {
+      const next = new Set(prev);
+      names.forEach((n) => (visible ? next.delete(n) : next.add(n)));
       return next;
     });
   }, []);
@@ -955,6 +966,10 @@ export default function ViewerPage({
         bimCategories, // NEW
         hiddenElementNames,
         onToggleElementVisibility: toggleElementVisibility,
+        bimSpatialTree,
+        onSetElementsVisibility: setElementsVisibility,
+        onSelectBimElement: (expressID) =>
+          window.selectBimElementById?.(expressID),
         overlapElementCount,
         overlapElementNames, // NEW
         overlapCounts,
@@ -1121,8 +1136,8 @@ export default function ViewerPage({
             job={monthlyMerge.jobFor(mergeDialog.year, mergeDialog.month)}
             starting={monthlyMerge.isStarting(mergeDialog.year, mergeDialog.month)}
             loadPreview={monthlyMerge.loadPreview}
-            onStart={({ force }) =>
-              monthlyMerge.startMerge(mergeDialog.year, mergeDialog.month, { force })
+            onStart={({ force, dates }) =>
+              monthlyMerge.startMerge(mergeDialog.year, mergeDialog.month, { force, dates })
             }
             onView={handleViewMerged}
             onClose={() => setMergeDialog(null)}
@@ -1148,6 +1163,7 @@ export default function ViewerPage({
           highlightOverlap={highlightOverlap}
           setBimElementCount={setBimElementCount}
           setBimCategories={setBimCategories} // NEW
+          setBimSpatialTree={setBimSpatialTree}
           setOverlapElementCount={setOverlapElementCount}
           setOverlapElementNames={setOverlapElementNames} // NEW
           setOverlapCounts={setOverlapCounts}

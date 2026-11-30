@@ -384,8 +384,9 @@ class PointCloudMerge(models.Model):
     modified, and the merged file never appears in the per-date uploads.
 
     `source_fingerprint` captures the sources at job creation (ids, files,
-    sizes, dates, transforms). When it no longer matches the month's current
-    sources, the result is reported as stale and can be regenerated.
+    sizes, dates, transforms). When it no longer matches the current sources
+    of the same selection (`selected_dates`, or the whole month), the result
+    is reported as stale and can be regenerated.
     """
     STATUS_CHOICES = [
         ("queued", "Queued"),
@@ -409,6 +410,8 @@ class PointCloudMerge(models.Model):
     source_fingerprint = models.CharField(max_length=64, db_index=True)
     excluded_sources = models.JSONField(default=list, blank=True)  # unreadable formats left out
     total_source_files = models.PositiveIntegerField(default=0)
+    # Upload dates the user picked ("YYYY-MM-DD"); empty = the whole month.
+    selected_dates = models.JSONField(default=list, blank=True)
 
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="queued")
     progress = models.FloatField(default=0.0)                       # 0.0 – 1.0

@@ -1764,6 +1764,51 @@ def _merge_period(data):
     return (project_id, year, month), None
 
 
+def _merge_dates(data, year, month):
+    """(sorted unique "YYYY-MM-DD" list, None) from the optional `dates`
+    parameter — a list, or a comma-separated string — or (None, error).
+    An empty list means the whole month."""
+    import datetime
+    if hasattr(data, "getlist"):
+        raw = data.getlist("dates") or data.getlist("dates[]")
+    else:
+        raw = data.get("dates")
+    if raw in (None, "", []):
+        return [], None
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, (list, tuple)):
+        return None, "dates must be a list of YYYY-MM-DD dates."
+    parts = [p.strip() for item in raw for p in str(item).split(",") if p.strip()]
+    dates = set()
+    for p in parts:
+        try:
+            d = datetime.date.fromisoformat(p)
+        except ValueError:
+            return None, f"Invalid date: {p!r} (expected YYYY-MM-DD)."
+        if (d.year, d.month) != (year, month):
+            return None, f"{p} is not in the selected month."
+        dates.add(d.isoformat())
+    return sorted(dates), None
+
+
+def _normalise_dates(dates, project_id, year, month):
+    """Selecting every upload date of the month is the same as the whole
+    month (so later uploads mark that result out of date, as before)."""
+    from . import pointcloud_merge as pm
+    if not dates:
+        return []
+    month_dates = {pc.date.isoformat() for pc in pm.month_sources(project_id, year, month)}
+    return [] if month_dates and month_dates <= set(dates) else dates
+
+
+def _selection_fingerprint(m):
+    """Fingerprint of the current sources of the files `m` was made from."""
+    from . import pointcloud_merge as pm
+    return pm.fingerprint(pm.month_sources(m.project_id, m.year, m.month,
+                                           m.selected_dates or None))
+
+
 def _serialize_merge(m, request, current_fingerprint=None):
     if m is None:
         return None
@@ -1788,6 +1833,7 @@ def _serialize_merge(m, request, current_fingerprint=None):
         "sources": m.source_snapshot,
         "excluded_sources": m.excluded_sources,
         "total_source_files": m.total_source_files,
+        "selected_dates": m.selected_dates or [],
         "file_url": file_url,
         "file_name": os.path.basename(m.file.name) if m.file else None,
         "file_size": m.file_size,
@@ -1832,13 +1878,15 @@ def _expire_stale_merges(project_id, year, month):
 
 class PointCloudMergeView(APIView):
     """
-    GET  /api/v1/pointcloud/merge/?project_id=&year=&month=
-         Preview: which files of that month would be merged, plus the latest
-         merge (running / completed / failed) and whether it is out of date.
-    POST /api/v1/pointcloud/merge/  {project_id, year, month, force?, voxel_size?}
-         Start a background merge (202). Returns the running job instead of
-         starting a duplicate, and the existing up-to-date result unless
-         `force` (regenerate) is set.
+    GET  /api/v1/pointcloud/merge/?project_id=&year=&month=&dates=
+         Preview: the month's files (all dates, so the user can pick), plus
+         the latest merge of the selected dates (running / completed /
+         failed) and whether it is out of date.
+    POST /api/v1/pointcloud/merge/  {project_id, year, month, dates?, force?, voxel_size?}
+         Start a background merge (202) of the files uploaded on `dates`
+         (all dates of the month when omitted). Returns the running job
+         instead of starting a duplicate, and the existing up-to-date result
+         of the same selection unless `force` (regenerate) is set.
     """
     permission_classes = [IsAuthenticated]
 
@@ -1858,15 +1906,22 @@ class PointCloudMergeView(APIView):
             return Response({"error": "You are not assigned to this project."},
                             status=status.HTTP_403_FORBIDDEN)
 
+        dates, err = _merge_dates(request.query_params, year, month)
+        if err:
+            return Response({"error": err}, status=status.HTTP_400_BAD_REQUEST)
+        dates = _normalise_dates(dates, project_id, year, month)
+
         _expire_stale_merges(project_id, year, month)
         pcs = pm.month_sources(project_id, year, month)
         eligible, excluded, missing = pm.classify_sources(pcs)
-        fp = pm.fingerprint(pcs)
+        fp = pm.fingerprint(pm.month_sources(project_id, year, month, dates or None))
         merges = PointCloudMerge.objects.filter(
             project_id=project_id, year=year, month=month).select_related("created_by")
         running = merges.filter(status__in=("queued", "running")).first()
-        latest = merges.first()
-        latest_completed = merges.filter(status="completed").first()
+        # Results are per selection of dates.
+        same = [m for m in merges if sorted(m.selected_dates or []) == dates]
+        latest = same[0] if same else None
+        latest_completed = next((m for m in same if m.status == "completed"), None)
         return Response({
             "project_id": project.id,
             "project_name": project.project_name,
@@ -1878,8 +1933,10 @@ class PointCloudMergeView(APIView):
             "excluded_sources": excluded,
             "missing_sources": missing,
             "eligible_count": len(eligible),
+            "selected_dates": dates,
             "can_merge": _merge_access(request.user, project, write=True),
-            "running": _serialize_merge(running, request, fp),
+            "running": _serialize_merge(running, request,
+                                        _selection_fingerprint(running) if running else None),
             "latest": _serialize_merge(latest, request, fp),
             "latest_completed": _serialize_merge(latest_completed, request, fp),
         })
@@ -1894,6 +1951,9 @@ class PointCloudMergeView(APIView):
         if err:
             return Response({"error": err}, status=status.HTTP_400_BAD_REQUEST)
         project_id, year, month = period
+        dates, err = _merge_dates(request.data, year, month)
+        if err:
+            return Response({"error": err}, status=status.HTTP_400_BAD_REQUEST)
         force = str(request.data.get("force", "")).lower() in ("1", "true", "yes", "on")
         voxel_size = request.data.get("voxel_size")
         if voxel_size not in (None, ""):
@@ -1922,17 +1982,21 @@ class PointCloudMergeView(APIView):
             Project.objects.select_for_update().filter(pk=project_id).first()
             _expire_stale_merges(project_id, year, month)
 
-            pcs = pm.month_sources(project_id, year, month)
+            dates = _normalise_dates(dates, project_id, year, month)
+            where = (label if not dates else
+                     f"the selected date{'s' if len(dates) > 1 else ''} of {label}")
+            pcs = pm.month_sources(project_id, year, month, dates or None)
             eligible, excluded, missing = pm.classify_sources(pcs)
             if missing:
                 return Response({
-                    "error": f"{len(missing)} point cloud file(s) for {label} are missing "
+                    "error": f"{len(missing)} point cloud file(s) for {where} are missing "
                              "from storage. Re-upload or delete them, then merge again.",
                     "failed_sources": missing,
                 }, status=status.HTTP_400_BAD_REQUEST)
             if not eligible:
-                msg = (f"No point cloud files were uploaded in {label}." if not pcs else
-                       f"None of the point clouds uploaded in {label} are in a format "
+                msg = (f"No point cloud files were uploaded on {where}." if dates and not pcs
+                       else f"No point cloud files were uploaded in {label}." if not pcs else
+                       f"None of the point clouds uploaded in {where} are in a format "
                        "the server can read (PLY, LAS, LAZ, PTS, XYZ).")
                 return Response({"error": msg, "excluded_sources": excluded},
                                 status=status.HTTP_400_BAD_REQUEST)
@@ -1941,7 +2005,8 @@ class PointCloudMergeView(APIView):
             merges = PointCloudMerge.objects.filter(project_id=project_id, year=year, month=month)
             running = merges.filter(status__in=("queued", "running")).first()
             if running:
-                return Response({"merge": _serialize_merge(running, request, fp),
+                return Response({"merge": _serialize_merge(running, request,
+                                                           _selection_fingerprint(running)),
                                  "already_running": True}, status=status.HTTP_200_OK)
             if not force and voxel_size is None:
                 done = merges.filter(status="completed", source_fingerprint=fp).first()
@@ -1954,6 +2019,7 @@ class PointCloudMergeView(APIView):
                 project=project, year=year, month=month,
                 source_snapshot=eligible, source_fingerprint=fp,
                 excluded_sources=excluded, total_source_files=len(eligible),
+                selected_dates=dates,
                 requested_voxel_size=voxel_size,
                 created_by=request.user, stage_label="Queued",
                 heartbeat_at=timezone.now(),
@@ -1976,7 +2042,6 @@ class PointCloudMergeDetailView(APIView):
 
     def get(self, request, pk):
         from .models import PointCloudMerge
-        from . import pointcloud_merge as pm
 
         m = PointCloudMerge.objects.select_related("project", "created_by").filter(pk=pk).first()
         if m is None:
@@ -1986,5 +2051,4 @@ class PointCloudMergeDetailView(APIView):
                             status=status.HTTP_403_FORBIDDEN)
         _expire_stale_merges(m.project_id, m.year, m.month)
         m.refresh_from_db()
-        fp = pm.fingerprint(pm.month_sources(m.project_id, m.year, m.month))
-        return Response(_serialize_merge(m, request, fp))
+        return Response(_serialize_merge(m, request, _selection_fingerprint(m)))

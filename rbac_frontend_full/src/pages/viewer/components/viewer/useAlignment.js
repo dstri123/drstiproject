@@ -116,7 +116,7 @@ function firstAbove(length, valueAt, r) {
 const roundPoints = (pts) =>
   pts.map((p) => p.map((x) => Math.round(x * 1e4) / 1e4));
 
-// “84% of building on BIM · error ≈ 17 cm” — building_fit ignores trees,
+// "84% of building on BIM · error ≈ 17 cm" — building_fit ignores trees,
 // ground and clutter; error is the median distance (model units, assumed m).
 export function describeAutoFit(c) {
   if (!c) return "";
@@ -410,7 +410,7 @@ export default function useAlignment(sceneData, modelData, props) {
   // One click, no picks: the server samples features, matches them, runs
   // RANSAC + ICP (with a scale search for unscaled photogrammetry clouds) and
   // returns ranked candidate poses. We apply the best and keep the others so
-  // the user can “Try Next Result” or “Undo”.
+  // the user can "Try Next Result" or "Undo".
   // { before: Matrix4 of the cloud before aligning, candidates, index }
   const autoRef = useRef(null);
   const [autoBusy, setAutoBusy] = useState(false);
