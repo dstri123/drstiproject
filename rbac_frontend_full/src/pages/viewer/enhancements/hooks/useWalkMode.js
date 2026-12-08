@@ -169,7 +169,13 @@ export function useWalkMode(sceneData, modelData) {
 
   const animate = useCallback((time) => {
     const s = stateRef.current;
-    if (!s.active || !s.placed) return;
+    if (!s.active) return;
+    // Not placed yet: keep the loop alive so it starts moving as soon as the
+    // user clicks a floor (placeWalker doesn't restart it).
+    if (!s.placed) {
+      rafRef.current = requestAnimationFrame(animate);
+      return;
+    }
     const { camera } = sceneData || {};
     if (!camera) return;
 

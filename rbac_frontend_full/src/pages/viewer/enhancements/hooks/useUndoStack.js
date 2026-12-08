@@ -16,16 +16,24 @@ import { useState, useCallback, useEffect, useRef } from 'react';
  *   });
  */
 export function useUndoStack(maxSize = 50) {
-  const [cursor, setCursor] = useState(-1);
+  // The cursor lives in a ref so push/undo/redo called back-to-back in one
+  // tick see each other's changes; the state copy only drives re-renders.
+  const cursorRef = useRef(-1);
+  const [cursor, setCursorState] = useState(-1);
   const stackRef = useRef([]);
   const [, forceUpdate] = useState(0);
-  const refresh = () => forceUpdate(n => n + 1);
+  // Always re-render: a full stack keeps the same cursor but drops its oldest entry.
+  const setCursor = (c) => {
+    cursorRef.current = c;
+    setCursorState(c);
+    forceUpdate((n) => n + 1);
+  };
 
   const push = useCallback((action) => {
     // Execute the action
     action.redo?.();
     // Truncate any redo history
-    stackRef.current = stackRef.current.slice(0, cursor + 1);
+    stackRef.current = stackRef.current.slice(0, cursorRef.current + 1);
     stackRef.current.push({
       label: action.label || 'Action',
       redo: action.redo,
@@ -34,28 +42,25 @@ export function useUndoStack(maxSize = 50) {
     });
     if (stackRef.current.length > maxSize) stackRef.current.shift();
     setCursor(stackRef.current.length - 1);
-    refresh();
-  }, [cursor, maxSize]);
+  }, [maxSize]);
 
   const undo = useCallback(() => {
-    if (cursor < 0) return;
-    stackRef.current[cursor]?.undo?.();
-    setCursor(c => c - 1);
-    refresh();
-  }, [cursor]);
+    const c = cursorRef.current;
+    if (c < 0) return;
+    stackRef.current[c]?.undo?.();
+    setCursor(c - 1);
+  }, []);
 
   const redo = useCallback(() => {
-    const next = cursor + 1;
+    const next = cursorRef.current + 1;
     if (next >= stackRef.current.length) return;
     stackRef.current[next]?.redo?.();
     setCursor(next);
-    refresh();
-  }, [cursor]);
+  }, []);
 
   const clear = useCallback(() => {
     stackRef.current = [];
     setCursor(-1);
-    refresh();
   }, []);
 
   // Ctrl+Z / Ctrl+Shift+Z keyboard shortcut

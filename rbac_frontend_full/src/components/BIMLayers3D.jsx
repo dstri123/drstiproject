@@ -261,9 +261,13 @@ const BIMLayers3D = () => {
       mouseY = e.clientY;
     };
 
+    let rafId = null;
+    let resumeTimer = null;
+
     const onMouseUp = () => {
       mouseDown = false;
-      setTimeout(() => {
+      clearTimeout(resumeTimer);
+      resumeTimer = setTimeout(() => {
         autoRotate = true;
       }, 3000);
     };
@@ -282,7 +286,7 @@ const BIMLayers3D = () => {
 
     // Animation loop
     const animate = () => {
-      requestAnimationFrame(animate);
+      rafId = requestAnimationFrame(animate);
 
       if (autoRotate) {
         targetRotationY += 0.001;
@@ -313,6 +317,8 @@ const BIMLayers3D = () => {
 
     // Cleanup
     return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(resumeTimer);
       window.removeEventListener("resize", handleResize);
       renderer.domElement.removeEventListener("mousedown", onMouseDown);
       renderer.domElement.removeEventListener("mousemove", onMouseMove);
