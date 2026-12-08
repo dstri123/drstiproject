@@ -7,6 +7,10 @@ export default function useAlignment(bimPoints, pcPoints, pcModel, setMatrix) {
       alert("Pick at least 3 matching point pairs!");
       return;
     }
+    if (bimPoints.length !== pcPoints.length) {
+      alert(`Point counts differ (BIM: ${bimPoints.length}, point cloud: ${pcPoints.length}). Pick matching pairs.`);
+      return;
+    }
 
     const src = pcPoints.map((p) => ({ x: p.x, y: p.y, z: p.z }));
     const dst = bimPoints.map((p) => ({ x: p.x, y: p.y, z: p.z }));
@@ -50,6 +54,10 @@ export default function useAlignment(bimPoints, pcPoints, pcModel, setMatrix) {
   const generateMatrix = () => {
     if (bimPoints.length < 3 || pcPoints.length < 3) {
       alert("Pick at least 3 pairs!");
+      return;
+    }
+    if (bimPoints.length !== pcPoints.length) {
+      alert(`Point counts differ (BIM: ${bimPoints.length}, point cloud: ${pcPoints.length}). Pick matching pairs.`);
       return;
     }
 

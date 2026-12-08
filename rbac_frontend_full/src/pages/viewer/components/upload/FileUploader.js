@@ -1,6 +1,22 @@
 import React, { useState, useRef, useCallback } from "react";
 import { Upload } from "lucide-react";
 
+// Same rules as <input accept>: comma-separated ".ext", "type/*" or "type/sub".
+export function matchesAccept(file, accept) {
+  if (!accept) return true;
+  const name = (file.name || "").toLowerCase();
+  const type = (file.type || "").toLowerCase();
+  return accept
+    .split(",")
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean)
+    .some((t) => {
+      if (t.startsWith(".")) return name.endsWith(t);
+      if (t.endsWith("/*")) return type.startsWith(t.slice(0, -1));
+      return type === t;
+    });
+}
+
 export default function FileUploader({ label, onFileSelected, accept }) {
   const [isDragging, setIsDragging] = useState(false);
   const inputRef = useRef(null);
@@ -24,11 +40,12 @@ export default function FileUploader({ label, onFileSelected, accept }) {
       setIsDragging(false);
 
       const file = e.dataTransfer.files?.[0];
-      if (file) {
+      // Drops bypass the picker's accept filter, so apply it here too.
+      if (file && matchesAccept(file, accept)) {
         onFileSelected?.(file);
       }
     },
-    [onFileSelected],
+    [onFileSelected, accept],
   );
 
   const handleFileSelect = (e) => {

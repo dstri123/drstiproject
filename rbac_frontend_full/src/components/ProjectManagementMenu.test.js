@@ -43,11 +43,11 @@ test("open: shows both entries", () => {
 test("Project Overview opens the project dashboard", async () => {
   renderMenu(true);
   await userEvent.click(screen.getByRole("button", { name: /project overview/i }));
-  expect(screen.getByTestId("where")).toHaveTextContent("/project-dashboard/7_Tower A");
+  expect(screen.getByTestId("where")).toHaveTextContent("/project-dashboard/tower-a");
 });
 
 test("Progress Monitoring opens the progress page", async () => {
   renderMenu(true);
   await userEvent.click(screen.getByRole("button", { name: /progress monitoring/i }));
-  expect(screen.getByTestId("where")).toHaveTextContent("/progress/7_Tower A");
+  expect(screen.getByTestId("where")).toHaveTextContent("/progress/tower-a");
 });

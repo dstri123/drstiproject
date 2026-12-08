@@ -465,7 +465,7 @@ function mockApi({ projects = [{ id: 7, project_name: "Tower" }], bim = BIM, pc 
   });
 }
 
-function renderPage(props = {}, path = "/analytics/7_Tower") {
+function renderPage(props = {}, path = "/analytics/tower") {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -502,15 +502,16 @@ describe("AnalyticsPage — data loading", () => {
 
   test("routeParam prop overrides the URL", async () => {
     mockApi({ projects: [{ id: 9, project_name: "Nine" }] });
-    renderPage({ routeParam: "9_Nine" }, "/analytics/ignored");
+    renderPage({ routeParam: "nine" }, "/analytics/ignored");
     expect(await screen.findByText("Nine")).toBeInTheDocument();
-    expect(screen.getByTestId("toolbar")).toHaveAttribute("data-slug", "9_Nine");
+    expect(screen.getByTestId("toolbar")).toHaveAttribute("data-slug", "nine");
     await settled();
   });
 
   test("shows the slug's project id when the project list doesn't contain it", async () => {
     mockApi({ projects: [], bim: [], pc: [] });
-    renderPage();
+    // A slug ending in a number carries the id even when the list lacks it.
+    renderPage({}, "/analytics/tower-7");
     expect(await screen.findByText("Project #7")).toBeInTheDocument();
     expect(await screen.findByText(/No BIM \/ point cloud uploads in this project yet/)).toBeInTheDocument();
   });
@@ -528,9 +529,8 @@ describe("AnalyticsPage — data loading", () => {
     mockApi({ uploadsError: { response: { status: 500 } } });
     jest.spyOn(console, "error").mockImplementation(() => {});
     renderPage();
-    // The slug's id ("7") and the resolved id (7) differ in type, so uploads are
-    // fetched twice and the message briefly clears in between — wait it out.
-    await waitFor(() => expect(API.get.mock.calls.filter((c) => c[0] === "projects/7/bim/")).toHaveLength(2));
+    // A name-only slug carries no id, so uploads load once the project list resolves it.
+    await waitFor(() => expect(API.get).toHaveBeenCalledWith("projects/7/bim/"));
     await waitFor(() => expect(screen.getByText(/Could not load uploads \(server returned 500\)/)).toBeInTheDocument());
     console.error.mockRestore();
   });
@@ -539,9 +539,8 @@ describe("AnalyticsPage — data loading", () => {
     mockApi({ uploadsError: new Error("network") });
     jest.spyOn(console, "error").mockImplementation(() => {});
     renderPage();
-    // The slug's id ("7") and the resolved id (7) differ in type, so uploads are
-    // fetched twice and the message briefly clears in between — wait it out.
-    await waitFor(() => expect(API.get.mock.calls.filter((c) => c[0] === "projects/7/bim/")).toHaveLength(2));
+    // A name-only slug carries no id, so uploads load once the project list resolves it.
+    await waitFor(() => expect(API.get).toHaveBeenCalledWith("projects/7/bim/"));
     await waitFor(() => expect(screen.getByText(/Could not load uploads \(server unreachable\)/)).toBeInTheDocument());
     console.error.mockRestore();
   });
@@ -561,7 +560,8 @@ describe("AnalyticsPage — data loading", () => {
     API.get.mockImplementation((url) =>
       url === "projects/" ? new Promise(() => {}) : new Promise((r) => (resolve = r)),
     );
-    renderPage();
+    // An id-bearing slug starts the upload fetch without waiting for the project list.
+    renderPage({}, "/analytics/tower-7");
     expect(screen.getByText("LOADING…")).toBeInTheDocument();
     await act(async () => resolve({ data: [] }));
   });

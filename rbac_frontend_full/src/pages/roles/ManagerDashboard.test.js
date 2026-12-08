@@ -44,7 +44,7 @@ test("View opens the viewer for that project", async () => {
   API.get.mockResolvedValue({ data: [{ id: 4, project_name: "Tower A" }] });
   renderPage();
   await userEvent.click(await screen.findByRole("button", { name: /view/i }));
-  expect(screen.getByText("viewer 4_Tower A")).toBeInTheDocument();
+  expect(screen.getByText("viewer tower-a")).toBeInTheDocument();
 });
 
 test("a failed load still renders the page with no cards", async () => {

@@ -80,13 +80,13 @@ test("search filters; no match shows empty state", async () => {
   expect(screen.getByText("No projects found.")).toBeInTheDocument();
 });
 
-test("3D Viewer navigates with the id_name slug", async () => {
+test("3D Viewer navigates with the project name slug", async () => {
   mockApi();
   const user = userEvent.setup();
   renderPage();
   const card = (await screen.findByText("Tower A")).closest(".cursor-pointer");
   await user.click(within(card).getByRole("button", { name: /3d viewer/i }));
-  expect(screen.getByTestId("where")).toHaveTextContent("/viewer/5_Tower A");
+  expect(screen.getByTestId("where")).toHaveTextContent("/viewer/tower-a");
 });
 
 test("card image upload PATCHes projects/<id>/ and refetches", async () => {
@@ -117,7 +117,7 @@ test("details dialog shows dates, description and assigned users", async () => {
   expect(within(dialog).getByText("eng1")).toBeInTheDocument();
   expect(within(dialog).getByText("(No Role)")).toBeInTheDocument();
   await user.click(within(dialog).getByRole("button", { name: /open 3d viewer/i }));
-  expect(screen.getByTestId("where")).toHaveTextContent("/viewer/5_Tower A");
+  expect(screen.getByTestId("where")).toHaveTextContent("/viewer/tower-a");
 });
 
 test("details for a project with no users/image", async () => {
