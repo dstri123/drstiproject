@@ -8,9 +8,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+import {
+  AddButton,
+  DeleteButton,
+  DownloadButton,
+  EditButton,
+  UploadButton,
+} from "@/components/ui/action-buttons";
 import { Input } from "@/components/ui/input";
-import { Plus, User, Mail, Edit, Trash2, Download, Upload, ChevronUp, ChevronDown } from "lucide-react";
+import { User, Mail, ChevronUp, ChevronDown } from "lucide-react";
 import API from "../../api/axios";
 import Topbar from "../../layouts/Topbar";
 import { useToast } from "../../components/ToastContainer";
@@ -219,23 +225,18 @@ export default function ProjectContributors() {
 
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-            <Button
+            <AddButton
               onClick={() => navigate("/admin/project-user/create")}
-              className="bg-black hover:bg-gray-900 text-white px-4 py-2.5 font-medium rounded-md flex items-center gap-2 whitespace-nowrap justify-center"
             >
-              <Plus className="w-4 h-4" />
               Create Contributor
-            </Button>
+            </AddButton>
 
-            <Button
+            <DownloadButton
+              showLabel={false}
               onClick={handleExportCSV}
-              variant="outline"
               title="Export CSV"
               aria-label="Export CSV"
-              className="border-gray-300 text-black p-2.5 rounded-md flex items-center justify-center hover:bg-gray-50"
-            >
-              <Download className="w-4 h-4" />
-            </Button>
+            />
 
             <label htmlFor="csv-import" className="cursor-pointer">
               <input
@@ -246,16 +247,13 @@ export default function ProjectContributors() {
                 className="hidden"
                 id="csv-import"
               />
-              <Button
-                variant="outline"
+              <UploadButton
+                showLabel={false}
                 onClick={() => document.getElementById("csv-import").click()}
-                disabled={importing}
+                loading={importing}
                 title={importing ? "Importing..." : "Import CSV"}
                 aria-label={importing ? "Importing..." : "Import CSV"}
-                className="border-gray-300 text-black p-2.5 rounded-md flex items-center justify-center hover:bg-gray-50"
-              >
-                <Upload className={`w-4 h-4 ${importing ? "animate-pulse" : ""}`} />
-              </Button>
+              />
             </label>
           </div>
         </div>
@@ -411,27 +409,17 @@ export default function ProjectContributors() {
 
                     <TableCell className="py-4 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
+                        <EditButton
                           onClick={() => handleEdit(contributor.id)}
                           title="Edit"
                           aria-label="Edit"
-                          className="hover:bg-blue-50 hover:text-blue-600"
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
+                        />
 
-                        <Button
-                          variant="ghost"
-                          size="sm"
+                        <DeleteButton
                           onClick={() => handleDelete(contributor.id)}
                           title="Delete"
                           aria-label="Delete"
-                          className="hover:bg-red-50 hover:text-red-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        />
                       </div>
                     </TableCell>
                   </TableRow>
@@ -497,23 +485,17 @@ export default function ProjectContributors() {
                 </div>
 
                 {/* Action Buttons */}
-                <div className="border-t border-gray-200 pt-3 flex gap-2">
-                  <Button
+                <div className="border-t border-gray-200 pt-3 flex justify-end gap-2">
+                  <EditButton
                     onClick={() => handleEdit(contributor.id)}
                     title="Edit"
                     aria-label="Edit"
-                    className="flex-1 bg-black hover:bg-gray-900 text-white py-1.5 rounded"
-                  >
-                    <Edit className="w-4 h-4" />
-                  </Button>
-                  <Button
+                  />
+                  <DeleteButton
                     onClick={() => handleDelete(contributor.id)}
                     title="Delete"
                     aria-label="Delete"
-                    className="flex-1 bg-black hover:bg-gray-900 text-white py-1.5 rounded border border-gray-400"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
+                  />
                 </div>
               </div>
             ))

@@ -1,9 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Leaf, Loader2, Plus, Save, Trash2, X } from "lucide-react";
+import { Leaf, Loader2, X } from "lucide-react";
+import {
+  AddButton,
+  DeleteButton,
+  SaveButton,
+} from "@/components/ui/action-buttons";
 import API from "../../api/axios";
 import { useToast } from "../../components/ToastContainer";
 
@@ -260,29 +264,15 @@ export default function EnvironmentalDataCard({ projectId }) {
         </div>
         <div className="flex items-center gap-2">
           {recordId && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={remove}
-              title="Delete"
-              aria-label="Delete"
-              className="hover:bg-red-50 hover:text-red-600"
-            >
-              <Trash2 className="h-4 w-4" />
-            </Button>
+            <DeleteButton onClick={remove} />
           )}
-          <Button
+          <SaveButton
             onClick={save}
-            disabled={saving || loading || !projectId}
-            className="bg-black hover:bg-gray-900 text-white"
+            disabled={loading || !projectId}
+            loading={saving}
           >
-            {saving ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            ) : (
-              <Save className="w-4 h-4 mr-2" />
-            )}
-            Save{dirty ? " *" : ""}
-          </Button>
+            {`Save${dirty ? " *" : ""}`}
+          </SaveButton>
         </div>
       </CardHeader>
 
@@ -337,13 +327,9 @@ export default function EnvironmentalDataCard({ projectId }) {
               onKeyDown={(e) => e.key === "Enter" && addColumn()}
               placeholder="New column (e.g. Temperature °C)"
             />
-            <Button
-              variant="outline"
-              onClick={addColumn}
-              className="border-gray-300 shrink-0"
-            >
-              <Plus className="w-4 h-4 mr-1" /> Column
-            </Button>
+            <AddButton onClick={addColumn} className="shrink-0">
+              Column
+            </AddButton>
           </div>
           <div className="flex gap-2 flex-1">
             <Input
@@ -352,13 +338,9 @@ export default function EnvironmentalDataCard({ projectId }) {
               onKeyDown={(e) => e.key === "Enter" && addCamera()}
               placeholder="Camera ID (e.g. DJI_0001.JPG)"
             />
-            <Button
-              variant="outline"
-              onClick={addCamera}
-              className="border-gray-300 shrink-0"
-            >
-              <Plus className="w-4 h-4 mr-1" /> Camera
-            </Button>
+            <AddButton onClick={addCamera} className="shrink-0">
+              Camera
+            </AddButton>
           </div>
         </div>
 

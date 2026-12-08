@@ -37,14 +37,11 @@ export default function ProjectManagementMenu({ project, open, onToggle }) {
   return (
     <>
       <Button
-        variant="outline"
+        variant={open ? "default" : "outline"}
         size="sm"
         onClick={onToggle}
-        className={`w-full text-xs border-gray-300 ${
-          open
-            ? "bg-black text-white hover:bg-gray-800 hover:text-white"
-            : "text-black hover:bg-gray-50"
-        }`}
+        aria-expanded={open}
+        className="w-full text-xs"
       >
         <Briefcase className="w-3 h-3 mr-1" />
         Project Management

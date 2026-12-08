@@ -15,6 +15,7 @@ import {
   LoaderCircle,
   X,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { createProjectSlug, getProjectIdFromSlug } from "@/lib/utils";
 import API from "../../api/axios";
 import Layout from "./layout/Layout";
@@ -1423,32 +1424,19 @@ function MonthCalendar({
       </div>
 
       {onMerge && (
-        <button
+        <Button
+          variant="outline"
+          size="sm"
+          className="mb-2.5 w-full"
           onClick={() => !mergeDisabled && onMerge(year, monthIdx + 1)}
           disabled={mergeDisabled}
           title={mergeTitle}
           aria-busy={merging}
-          style={{
-            width: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 6,
-            minHeight: 30,
-            marginBottom: 10,
-            borderRadius: 8,
-            border: `1px solid ${mergeDisabled ? "#e2e8f0" : accent}`,
-            background: mergeDisabled ? "#f8fafc" : "#eff6ff",
-            color: mergeDisabled ? "#94a3b8" : "#1d4ed8",
-            fontSize: 11,
-            fontWeight: 700,
-            cursor: mergeDisabled ? "default" : "pointer",
-          }}
         >
           {merging ? (
-            <LoaderCircle size={13} className="animate-spin" />
+            <LoaderCircle className="animate-spin" />
           ) : (
-            <Merge size={13} />
+            <Merge />
           )}
           {merging
             ? `Merging… ${Math.round((monthJob.progress || 0) * 100)}%`
@@ -1467,7 +1455,7 @@ function MonthCalendar({
               {monthPcCount}
             </span>
           )}
-        </button>
+        </Button>
       )}
 
       <div

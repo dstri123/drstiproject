@@ -25,7 +25,6 @@ export default function Pagination({
           size="sm"
           onClick={() => onPageChange(currentPage - 1)}
           disabled={currentPage === 1}
-          className="flex items-center gap-1"
         >
           <ChevronLeft className="w-4 h-4" />
           <span className="text-xs">Previous</span>
@@ -38,11 +37,7 @@ export default function Pagination({
               variant={currentPage === page ? "default" : "outline"}
               size="sm"
               onClick={() => onPageChange(page)}
-              className={`text-xs w-8 h-8 p-0 ${
-                currentPage === page
-                  ? "bg-black text-white hover:bg-gray-900"
-                  : "border-gray-300"
-              }`}
+              className="text-xs w-8 h-8 p-0"
             >
               {page}
             </Button>
@@ -54,7 +49,6 @@ export default function Pagination({
           size="sm"
           onClick={() => onPageChange(currentPage + 1)}
           disabled={currentPage === totalPages}
-          className="flex items-center gap-1"
         >
           <span className="text-xs">Next</span>
           <ChevronRight className="w-4 h-4" />

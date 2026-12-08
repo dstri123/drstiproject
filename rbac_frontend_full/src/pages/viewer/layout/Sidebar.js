@@ -1,6 +1,7 @@
 import React, { useRef, useState, useMemo, useEffect } from "react";
 import BimOutliner from "./BimOutliner";
-import { X, Eye, EyeOff, Trash2 } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
+import { CloseButton, DeleteButton } from "@/components/ui/action-buttons";
 import ElementMetadata from "../components/metadata/ElementMetadata";
 import IssuesPanel from "../issues/IssuesPanel";
 import { useToast } from "../../../components/ToastContainer";
@@ -907,13 +908,11 @@ export default function ContextPanel(props) {
                       <EyeOff size={11} />
                     )}
                   </IconBtn>
-                  <IconBtn
+                  <DeleteButton
                     title="Delete"
-                    danger
+                    aria-label="Delete"
                     onClick={() => onDeleteManualCamera?.(cam.name)}
-                  >
-                    <Trash2 size={14} />
-                  </IconBtn>
+                  />
                 </div>
               ))}
             </div>
@@ -956,32 +955,7 @@ export default function ContextPanel(props) {
         >
           {PANEL_LABELS[activePanel] || activePanel}
         </span>
-        <button
-          onClick={onClosePanel}
-          style={{
-            background: "transparent",
-            border: "1px solid #e5e7eb",
-            borderRadius: 4,
-            cursor: "pointer",
-            color: "#9ca3af",
-            display: "flex",
-            alignItems: "center",
-            padding: "2px 4px",
-            transition: "all 0.15s",
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.borderColor = "#d1d5db";
-            e.currentTarget.style.color = "#6b7280";
-            e.currentTarget.style.background = "#f3f4f6";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.borderColor = "#e5e7eb";
-            e.currentTarget.style.color = "#9ca3af";
-            e.currentTarget.style.background = "transparent";
-          }}
-        >
-          <X size={12} />
-        </button>
+        <CloseButton showLabel={false} size="sm" onClick={onClosePanel} />
       </div>
 
       {/* Scrollable content */}
@@ -1099,9 +1073,7 @@ function ModelCard({ label, name, visible, accent, onToggle, onDelete }) {
       <IconBtn title={visible ? "Hide" : "Show"} onClick={onToggle}>
         {visible ? <Eye size={12} /> : <EyeOff size={12} />}
       </IconBtn>
-      <IconBtn title="Remove" danger onClick={onDelete}>
-        <Trash2 size={14} />
-      </IconBtn>
+      <DeleteButton title="Remove" aria-label="Remove" onClick={onDelete} />
     </div>
   );
 }
@@ -1368,50 +1340,17 @@ function OverlapCategoryDropdown({ category, count, items, isLast }) {
   );
 }
 
-function IconBtn({ title, danger, onClick, children }) {
-  if (danger) {
-    // Delete/remove: same look as the app's delete buttons (ghost button,
-    // red-50 background and red-600 icon on hover).
-    return (
-      <button
-        title={title}
-        aria-label={title}
-        onClick={onClick}
-        style={{
-          background: "transparent",
-          border: "none",
-          borderRadius: 6,
-          cursor: "pointer",
-          color: "#0f172a",
-          display: "flex",
-          alignItems: "center",
-          padding: 4,
-          flexShrink: 0,
-          transition: "color 0.12s, background 0.12s",
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.background = "#fef2f2";
-          e.currentTarget.style.color = "#dc2626";
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.background = "transparent";
-          e.currentTarget.style.color = "#0f172a";
-        }}
-      >
-        {children}
-      </button>
-    );
-  }
+function IconBtn({ title, onClick, children }) {
   return (
     <button
       title={title}
       onClick={onClick}
       style={{
         background: "transparent",
-        border: `1px solid ${danger ? "#fecaca" : "#e5e7eb"}`,
+        border: "1px solid #e5e7eb",
         borderRadius: 4,
         cursor: "pointer",
-        color: danger ? "#ef4444" : "#9ca3af",
+        color: "#9ca3af",
         display: "flex",
         alignItems: "center",
         padding: 3,
@@ -1419,12 +1358,12 @@ function IconBtn({ title, danger, onClick, children }) {
         transition: "color 0.12s, border-color 0.12s",
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.color = danger ? "#dc2626" : "#374151";
-        e.currentTarget.style.borderColor = danger ? "#fca5a5" : "#d1d5db";
+        e.currentTarget.style.color = "#374151";
+        e.currentTarget.style.borderColor = "#d1d5db";
       }}
       onMouseLeave={(e) => {
-        e.currentTarget.style.color = danger ? "#ef4444" : "#9ca3af";
-        e.currentTarget.style.borderColor = danger ? "#fecaca" : "#e5e7eb";
+        e.currentTarget.style.color = "#9ca3af";
+        e.currentTarget.style.borderColor = "#e5e7eb";
       }}
     >
       {children}

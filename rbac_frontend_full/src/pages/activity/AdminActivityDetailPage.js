@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Building2, Mail, UserX } from "lucide-react";
+import { Building2, Mail, UserX } from "lucide-react";
+import { BackButton } from "@/components/ui/action-buttons";
 import API from "../../api/axios";
 import ActivityLogPage from "./ActivityLogPage";
 import { initialsOf } from "./activityFormat";
@@ -50,13 +51,9 @@ export default function AdminActivityDetailPage() {
   return (
     <div className="-mt-4 -mx-4 sm:-mx-6 -mb-6 px-4 sm:px-6 py-8 min-h-[calc(100vh-4rem)] bg-white">
       <div className="max-w-7xl mx-auto space-y-6">
-        <button
-          onClick={() => navigate("/activity")}
-          className="flex items-center gap-1 text-sm text-gray-600 hover:text-black"
-        >
-          <ArrowLeft className="w-4 h-4" />
+        <BackButton onClick={() => navigate("/activity")} size="sm" className="-ml-3">
           All admins
-        </button>
+        </BackButton>
 
         {/* Admin header */}
         {isUnlinked ? (

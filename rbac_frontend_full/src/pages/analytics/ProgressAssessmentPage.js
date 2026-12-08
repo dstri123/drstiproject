@@ -4,21 +4,26 @@ import { useParams, useLocation, useNavigate } from "react-router-dom";
 import API from "../../api/axios";
 import Header from "../viewer/layout/Header";
 import { useToast } from "../../components/ToastContainer";
+import { Button } from "@/components/ui/button";
+import {
+  CloseButton,
+  DownloadButton,
+  RefreshButton,
+  SaveButton,
+  ViewButton,
+} from "@/components/ui/action-buttons";
 import {
   FolderOpen,
   Boxes,
   CheckCircle2,
   Loader,
   CircleDashed,
-  Save,
   Play,
   BarChart3,
   Search,
   X,
   Maximize2,
   Minimize2,
-  FileDown,
-  ImageDown,
   ArrowDownWideNarrow,
   ArrowUpWideNarrow,
   ListOrdered,
@@ -37,8 +42,6 @@ import {
   Gauge as GaugeIcon,
   AlertTriangle,
   AlertCircle,
-  Eye,
-  RefreshCw,
   CalendarRange,
 } from "lucide-react";
 
@@ -396,26 +399,16 @@ export function exportChartToPNG(data, metric) {
 
 function IconBtn({ onClick, icon: Icon, title, disabled }) {
   return (
-    <button
+    <Button
+      variant="outline"
+      size="iconSm"
       onClick={onClick}
       title={title}
       disabled={disabled}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        width: 26,
-        height: 26,
-        flexShrink: 0,
-        borderRadius: 7,
-        border: "1px solid #e2e8f0",
-        background: disabled ? "#f1f5f9" : "#fff",
-        color: disabled ? "#cbd5e1" : "#64748b",
-        cursor: disabled ? "default" : "pointer",
-      }}
+      className="shrink-0"
     >
-      <Icon size={13} />
-    </button>
+      <Icon />
+    </Button>
   );
 }
 
@@ -443,21 +436,6 @@ function SortButton({ active, onClick, icon: Icon, label }) {
     </button>
   );
 }
-
-const ghostBtn = {
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  fontSize: 11,
-  fontWeight: 700,
-  padding: "6px 11px",
-  borderRadius: 8,
-  border: "1px solid #cbd5e1",
-  background: "#fff",
-  color: "#334155",
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};
 
 // Interactive, animated, zoom/pan-able bar chart with hover tooltips and
 // click-to-focus. Renders directly off the `data` it's given — the caller
@@ -1382,13 +1360,9 @@ function CompletionOverview({ summary, history, onExplore }) {
           {meta.label}
         </span>
         {onExplore && (
-          <button
-            onClick={() => onExplore("incomplete")}
-            style={{ ...ghostBtn, fontSize: 10, padding: "5px 10px" }}
-          >
-            <Eye size={12} />
+          <ViewButton showLabel onClick={() => onExplore("incomplete")}>
             View incomplete elements
-          </button>
+          </ViewButton>
         )}
       </div>
 
@@ -1857,12 +1831,14 @@ function ElementHorizontalBars({ elements }) {
         })}
       </div>
       {sorted.length > limit && (
-        <button
+        <Button
+          variant="outline"
+          size="sm"
           onClick={() => setLimit((l) => l + 20)}
-          style={{ ...ghostBtn, marginTop: 10 }}
+          className="mt-2.5"
         >
           Show 20 more ({sorted.length - limit} remaining)
-        </button>
+        </Button>
       )}
       {hoveredEl && (
         <ChartTooltip
@@ -2252,10 +2228,10 @@ function CategoryChartsPanel({ categories, elements, summary, history, panelRef,
           </span>
         }
         right={
-          <button onClick={() => setExpanded((e) => !e)} style={ghostBtn}>
-            {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+          <Button variant="outline" size="sm" onClick={() => setExpanded((e) => !e)}>
+            {expanded ? <Minimize2 /> : <Maximize2 />}
             {expanded ? "Exit Full Screen" : "Full Screen"}
-          </button>
+          </Button>
         }
       >
         {/* Key metrics */}
@@ -2442,32 +2418,30 @@ function CategoryChartsPanel({ categories, elements, summary, history, panelRef,
           </div>
 
           <div style={{ display: "flex", gap: 6, marginLeft: "auto" }}>
-            <button
+            <DownloadButton
+              size="sm"
               onClick={() => exportCategoriesToCSV(sorted.map((d) => d.raw), metricKey)}
-              style={ghostBtn}
               title="Export the current view as CSV"
             >
-              <FileDown size={13} />
               CSV
-            </button>
-            <button
+            </DownloadButton>
+            <DownloadButton
+              size="sm"
               onClick={() =>
                 exportChartToPNG(
                   sorted.map((d) => ({ ...d, color: metric.color })),
                   metric,
                 )
               }
-              style={ghostBtn}
               title="Export the chart as a PNG image"
             >
-              <ImageDown size={13} />
               PNG
-            </button>
+            </DownloadButton>
             {isDirty && (
-              <button onClick={resetView} style={ghostBtn} title="Reset view">
-                <RotateCcw size={13} />
+              <Button variant="outline" size="sm" onClick={resetView} title="Reset view">
+                <RotateCcw />
                 Reset
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -2540,19 +2514,13 @@ function CategoryChartsPanel({ categories, elements, summary, history, panelRef,
               <span style={{ fontSize: 13, fontWeight: 800, color: "#0f172a" }}>
                 {focusedCategoryData.category}
               </span>
-              <button
+              <CloseButton
+                showLabel={false}
+                size="sm"
                 onClick={() => setFocused(null)}
-                style={{
-                  border: "none",
-                  background: "none",
-                  cursor: "pointer",
-                  color: "#94a3b8",
-                  display: "flex",
-                }}
                 title="Clear focus"
-              >
-                <X size={13} />
-              </button>
+                aria-label="Clear focus"
+              />
             </div>
             {CHART_METRICS.map((m) => (
               <div key={m.key} style={{ display: "flex", flexDirection: "column" }}>
@@ -3257,58 +3225,45 @@ export default function ProgressAssessmentPage({ routeParam: routeParamProp } = 
                   ))}
                 </select>
               </Field>
-              <button
+              <RefreshButton
                 onClick={loadBimPcPairs}
                 title="Refresh BIM/Point Cloud uploads and registered pairs (picks up changes made on the Data Upload page)"
-                style={{ ...primaryBtn, background: "#64748b" }}
-              >
-                <RefreshCw size={14} />
-                Refresh
-              </button>
+              />
               {pairId === "latest" && (
-                <button
+                <Button
+                  variant="outline"
                   onClick={registerLatestPair}
                   disabled={registering}
                   title="Register this BIM/Point Cloud combination as its own alignment pair"
-                  style={{ ...primaryBtn, background: "#7c3aed" }}
                 >
-                  <CheckCircle2 size={14} />
+                  <CheckCircle2 />
                   {registering ? "Registering…" : "Register Pair"}
-                </button>
+                </Button>
               )}
-              <button
-                onClick={runAnalysis}
-                disabled={analyzing}
-                style={primaryBtn}
-              >
-                <Play size={14} />
+              <Button onClick={runAnalysis} disabled={analyzing}>
+                <Play />
                 {analyzing ? `Analyzing… ${elapsed}s` : "Analyze"}
-              </button>
+              </Button>
               {result?.elements?.length > 0 && (
-                <button
-                  onClick={saveAssessment}
-                  disabled={saving}
-                  style={saveBtn}
-                >
-                  <Save size={14} />
+                <SaveButton onClick={saveAssessment} loading={saving}>
                   {saving ? "Saving…" : "Save Assessment"}
-                </button>
+                </SaveButton>
               )}
               {result?.categories?.length > 0 && (
-                <button onClick={scrollToCharts} style={chartsBtn}>
-                  <BarChart3 size={14} />
+                <Button variant="outline" onClick={scrollToCharts}>
+                  <BarChart3 />
                   Charts
-                </button>
+                </Button>
               )}
               {pairs.length > 0 && (
-                <button
+                <Button
+                  variant="outline"
                   onClick={() => navigate(`/progress-timeline/${routeParam}`)}
                   title="See Completed/In Progress/Not Started and category completion across each Point Cloud scan date"
-                  style={{ ...chartsBtn, background: "#0891b2" }}
                 >
-                  <CalendarRange size={14} />
+                  <CalendarRange />
                   Timeline
-                </button>
+                </Button>
               )}
               <span
                 style={{
@@ -3447,25 +3402,27 @@ export default function ProgressAssessmentPage({ routeParam: routeParamProp } = 
                       color: "#475569",
                     }}
                   >
-                    <button
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={() => setPairPage((p) => Math.max(1, p - 1))}
                       disabled={pairPage <= 1}
-                      style={pageBtn(pairPage <= 1)}
                     >
                       Prev
-                    </button>
+                    </Button>
                     <span>
                       Page {pairPage} / {pairPageCount}
                     </span>
-                    <button
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={() =>
                         setPairPage((p) => Math.min(pairPageCount, p + 1))
                       }
                       disabled={pairPage >= pairPageCount}
-                      style={pageBtn(pairPage >= pairPageCount)}
                     >
                       Next
-                    </button>
+                    </Button>
                   </div>
                 )}
               </Section>
@@ -3983,31 +3940,6 @@ const selectStyle = {
   color: "#0f172a",
   minWidth: 220,
 };
-const primaryBtn = {
-  display: "flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "8px 16px",
-  borderRadius: 8,
-  border: "none",
-  background: "#4f46e5",
-  color: "#fff",
-  fontWeight: 700,
-  fontSize: 12,
-  cursor: "pointer",
-};
-const saveBtn = { ...primaryBtn, background: "#16a34a" };
-const chartsBtn = { ...primaryBtn, background: "#0ea5e9" };
-const pageBtn = (disabled) => ({
-  padding: "5px 12px",
-  borderRadius: 7,
-  border: "1px solid #e2e8f0",
-  background: disabled ? "#f1f5f9" : "#fff",
-  color: disabled ? "#cbd5e1" : "#334155",
-  cursor: disabled ? "default" : "pointer",
-  fontSize: 12,
-  fontWeight: 600,
-});
 const tableStyle = { width: "100%", borderCollapse: "collapse", fontSize: 12 };
 const thStyle = {
   textAlign: "left",

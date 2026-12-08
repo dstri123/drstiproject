@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { AddButton, EditButton } from "@/components/ui/action-buttons";
 import { Input } from "@/components/ui/input";
-import { Plus, Folder, Edit, Trash2, Users, Cuboid, Image as ImageIcon, Loader2 } from "lucide-react";
+import { Folder, Users, Cuboid, Image as ImageIcon, Loader2 } from "lucide-react";
 import API from "../../api/axios";
 import Topbar from "../../layouts/Topbar";
 import { useToast } from "../../components/ToastContainer";
@@ -86,13 +87,12 @@ export default function Projects() {
               Create and manage your projects
             </p>
           </div>
-          <Button
+          <AddButton
             onClick={() => navigate("/admin/projects/create")}
-            className="bg-black hover:bg-gray-900 text-white px-4 py-2.5 font-medium rounded-md flex items-center gap-2 whitespace-nowrap w-full sm:w-auto justify-center sm:justify-start"
+            className="w-full sm:w-auto"
           >
-            <Plus className="w-4 h-4" />
             Create Project
-          </Button>
+          </AddButton>
         </div>
 
         {/* Search Bar */}
@@ -166,23 +166,18 @@ export default function Projects() {
 
                     {/* Action Buttons */}
                     <div className="flex gap-2 pt-2 border-t border-gray-200">
-                      <Button
-                        variant="ghost"
-                        size="sm"
+                      <EditButton
                         onClick={() => handleEdit(project)}
                         title="View Details"
                         aria-label="View Details"
-                        className="hover:bg-blue-50 hover:text-blue-600"
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
+                      />
                       <Button
                         variant="outline"
                         size="sm"
                         onClick={() => navigate(`/viewer/${project.slug || project.project_name.toLowerCase().replace(/\s+/g, '-')}`)}
-                        className="flex-1 border-gray-300 text-black text-xs hover:bg-gray-50"
+                        className="flex-1"
                       >
-                        <Cuboid className="w-3 h-3 mr-1" />
+                        <Cuboid />
                         3D Viewer
                       </Button>
                     </div>

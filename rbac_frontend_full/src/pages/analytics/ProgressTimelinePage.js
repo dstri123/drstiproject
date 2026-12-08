@@ -4,7 +4,12 @@ import { useParams, useNavigate } from "react-router-dom";
 import API from "../../api/axios";
 import Header from "../viewer/layout/Header";
 import { useToast } from "../../components/ToastContainer";
-import { FolderOpen, CalendarRange, ArrowLeft, Loader, Download } from "lucide-react";
+import { FolderOpen, CalendarRange, Loader } from "lucide-react";
+import {
+  BackButton,
+  CloseButton,
+  DownloadButton as DownloadActionButton,
+} from "@/components/ui/action-buttons";
 
 const STATUS_COLORS = {
   completed: "#16a34a",
@@ -347,28 +352,16 @@ export function exportCategoryChartsToPNG(dates, categories) {
 }
 
 function DownloadButton({ onClick, title }) {
+  const label = title || "Download chart as PNG";
   return (
-    <button
+    <DownloadActionButton
+      showLabel={false}
+      size="sm"
       onClick={onClick}
-      title={title || "Download chart as PNG"}
-      style={{
-        position: "absolute",
-        top: 12,
-        right: 12,
-        width: 28,
-        height: 28,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        borderRadius: 7,
-        border: "1px solid #e2e8f0",
-        background: "#fff",
-        color: "#64748b",
-        cursor: "pointer",
-      }}
-    >
-      <Download size={14} />
-    </button>
+      title={label}
+      aria-label={label}
+      className="absolute right-3 top-3"
+    />
   );
 }
 
@@ -1094,22 +1087,9 @@ function CategoryDetail({ cat, dates, selIdx, onSelect, onClose, setTip }) {
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
         <span style={{ fontSize: 14, fontWeight: 800, color: "#0f172a" }}>{cat}</span>
         <span style={{ fontSize: 11, color: "#94a3b8" }}>— element status on each date</span>
-        <button
-          onClick={onClose}
-          style={{
-            marginLeft: "auto",
-            fontSize: 11,
-            fontWeight: 700,
-            border: "1px solid #e5e7eb",
-            background: "#fff",
-            color: "#475569",
-            borderRadius: 7,
-            padding: "4px 10px",
-            cursor: "pointer",
-          }}
-        >
+        <CloseButton size="sm" onClick={onClose} className="ml-auto">
           Close ✕
-        </button>
+        </CloseButton>
       </div>
       <Legend items={STATUS_KEYS} />
 
@@ -1513,23 +1493,9 @@ export default function ProgressTimelinePage() {
               padding: "0 16px",
             }}
           >
-            <button
-              onClick={() => navigate(-1)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 4,
-                border: "none",
-                background: "none",
-                cursor: "pointer",
-                fontSize: 11,
-                color: "#4f46e5",
-                fontWeight: 600,
-                padding: "4px 6px",
-              }}
-            >
-              <ArrowLeft size={13} /> Back
-            </button>
+            <BackButton size="sm" onClick={() => navigate(-1)}>
+              Back
+            </BackButton>
             <CalendarRange size={15} color="#0891b2" />
             <span style={{ fontSize: 12, fontWeight: 800, color: "#0f172a" }}>
               Progress Timeline

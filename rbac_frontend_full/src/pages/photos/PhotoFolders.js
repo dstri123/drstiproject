@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Edit, Trash2 } from "lucide-react";
+import {
+  DeleteButton,
+  EditButton,
+  UploadButton,
+  ViewButton,
+} from "@/components/ui/action-buttons";
 import { Button } from "@/components/ui/button";
 
 export default function PhotoFolders() {
@@ -55,7 +60,7 @@ export default function PhotoFolders() {
       >
         <div />
         <div>
-          <button onClick={() => navigate("/photos/upload")}>Upload</button>
+          <UploadButton onClick={() => navigate("/photos/upload")}>Upload</UploadButton>
         </div>
       </div>
 
@@ -87,26 +92,8 @@ export default function PhotoFolders() {
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleEditFolderName(f.id)}
-                    title="Edit"
-                    aria-label="Edit"
-                    className="hover:bg-blue-50 hover:text-blue-600"
-                  >
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleDeleteFolder(f.id)}
-                    title="Delete"
-                    aria-label="Delete"
-                    className="hover:bg-red-50 hover:text-red-600"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  <EditButton onClick={() => handleEditFolderName(f.id)} />
+                  <DeleteButton onClick={() => handleDeleteFolder(f.id)} />
                 </div>
               </div>
 
@@ -135,8 +122,12 @@ export default function PhotoFolders() {
                 </div>
               </div>
               <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
-                <button onClick={() => openFolder(f.id)}>Open Folder</button>
-                <button
+                <ViewButton showLabel onClick={() => openFolder(f.id)}>
+                  Open Folder
+                </ViewButton>
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() =>
                     navigator.clipboard?.writeText(
                       window.location.origin + `/photos/${f.id}`,
@@ -144,7 +135,7 @@ export default function PhotoFolders() {
                   }
                 >
                   Copy Link
-                </button>
+                </Button>
               </div>
 
               <div

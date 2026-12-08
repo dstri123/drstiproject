@@ -1,6 +1,16 @@
 import React, { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  AddButton,
+  BackButton,
+  CloseButton,
+  DeleteButton,
+  EditButton,
+  SaveButton,
+  UploadButton,
+  ViewButton,
+} from "@/components/ui/action-buttons";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
@@ -14,17 +24,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Trash2,
-  Save,
   Upload,
-  Edit,
-  Eye,
-  ArrowLeft,
   Image as ImageIcon,
   FileText,
   Cloud,
   Loader2,
-  X,
 } from "lucide-react";
 import { useLocation, useParams, useNavigate } from "react-router-dom";
 import API from "../../api/axios";
@@ -351,10 +355,15 @@ export default function ProjectDetailsPage() {
               {row.isLatest ? "✓ LATEST" : "Set Latest"}
             </button>
 
-            <Button
+            <SaveButton
               size="sm"
+              // Large uploads can take minutes — keep the % visible.
+              showLabel={
+                savingRowId === row.id && row.file instanceof File
+                  ? undefined
+                  : false
+              }
               onClick={() => saveRow(type, row)}
-              className="bg-black hover:bg-gray-900 text-white"
               title={
                 savingRowId === row.id
                   ? row.file instanceof File
@@ -369,35 +378,29 @@ export default function ProjectDetailsPage() {
                     : "Saving..."
                   : "Save"
               }
-              disabled={!row.editable || savingRowId === row.id}
+              disabled={!row.editable}
+              loading={savingRowId === row.id}
             >
-              {savingRowId === row.id ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  {/* Large uploads can take minutes — keep the % visible. */}
-                  {row.file instanceof File && (
-                    <span className="ml-1 text-xs">{uploadProgress}%</span>
-                  )}
-                </>
-              ) : (
-                <Save className="w-4 h-4" />
-              )}
-            </Button>
+              <span className="text-xs">{uploadProgress}%</span>
+            </SaveButton>
 
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => toggleEdit(type, row.id)}
-              className="hover:bg-blue-50 hover:text-blue-600"
-              title={row.editable ? "Cancel editing" : "Edit this entry"}
-              aria-label={row.editable ? "Cancel" : "Edit"}
-            >
-              {row.editable ? <X className="w-4 h-4" /> : <Edit className="w-4 h-4" />}
-            </Button>
+            {row.editable ? (
+              <CloseButton
+                showLabel={false}
+                size="sm"
+                onClick={() => toggleEdit(type, row.id)}
+                title="Cancel editing"
+                aria-label="Cancel"
+              />
+            ) : (
+              <EditButton
+                onClick={() => toggleEdit(type, row.id)}
+                title="Edit this entry"
+                aria-label="Edit"
+              />
+            )}
 
-            <Button
-              size="sm"
-              variant="ghost"
+            <DeleteButton
               disabled={isOnlyServerRow}
               onClick={() =>
                 setDeleteDialog({ open: true, type, rowId: row.id })
@@ -408,10 +411,7 @@ export default function ProjectDetailsPage() {
                   : "Delete this entry permanently"
               }
               aria-label="Delete"
-              className="hover:bg-red-50 hover:text-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <Trash2 className="w-4 h-4" />
-            </Button>
+            />
           </div>
         </div>
       );
@@ -454,16 +454,11 @@ export default function ProjectDetailsPage() {
                 {isLatest ? "LATEST" : "Set latest"}
               </button>
 
-              <Button
-                size="sm"
-                variant="ghost"
+              <DeleteButton
                 onClick={() => deleteImageBatch(batch.batchName)}
                 title="Delete folder"
                 aria-label="Delete folder"
-                className="hover:bg-red-50 hover:text-red-600"
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              />
 
               <button
                 type="button"
@@ -508,16 +503,7 @@ export default function ProjectDetailsPage() {
                   </div>
 
                   <div className="flex gap-2 shrink-0">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => deleteRow("images", row.id)}
-                      title="Delete"
-                      aria-label="Delete"
-                      className="hover:bg-red-50 hover:text-red-600"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    <DeleteButton onClick={() => deleteRow("images", row.id)} />
                   </div>
                 </div>
               ))}
@@ -544,14 +530,9 @@ export default function ProjectDetailsPage() {
     <div className="-mt-4 -mx-4 sm:-mx-6 -mb-6 min-h-[calc(100vh-4rem)] bg-white">
       <div className="px-4 sm:px-6 py-8 max-w-7xl mx-auto space-y-6">
         {/* Back Button */}
-        <Button
-          variant="ghost"
-          className="flex items-center gap-2 text-black hover:text-gray-700 mb-4"
-          onClick={() => navigate(-1)}
-        >
-          <ArrowLeft className="w-4 h-4" />
+        <BackButton className="mb-4" onClick={() => navigate(-1)}>
           Back
-        </Button>
+        </BackButton>
 
         {/* Header with Project Info and Cover Image */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -567,8 +548,9 @@ export default function ProjectDetailsPage() {
                 {projectData?.description?.trim() ||
                   "Manage BIM, Point Cloud, and Image data for this project"}
               </p>
-              <Button
-                className="bg-black hover:bg-gray-900 text-white gap-2"
+              <ViewButton
+                showLabel
+                size="default"
                 onClick={() =>
                   navigate(
                     `/viewer/${createProjectSlug(
@@ -580,8 +562,8 @@ export default function ProjectDetailsPage() {
                   )
                 }
               >
-                <Eye className="w-4 h-4" /> Open 3D Viewer
-              </Button>
+                Open 3D Viewer
+              </ViewButton>
             </div>
           </div>
 
@@ -627,12 +609,7 @@ export default function ProjectDetailsPage() {
                 Supported formats: RVT, IFC, DWG, NWD, NWC, FBX
               </p>
             </div>
-            <Button
-              onClick={() => addRow("bim")}
-              className="bg-black hover:bg-gray-900 text-white"
-            >
-              Add BIM File
-            </Button>
+            <AddButton onClick={() => addRow("bim")}>Add BIM File</AddButton>
           </CardHeader>
           <CardContent className="pt-6">
             {bimRows.length === 0 ? (
@@ -661,12 +638,7 @@ export default function ProjectDetailsPage() {
                 Supported formats: E57, LAS, LAZ, PTS, XYZ, PLY
               </p>
             </div>
-            <Button
-              onClick={() => addRow("point")}
-              className="bg-black hover:bg-gray-900 text-white"
-            >
-              Add Point Cloud
-            </Button>
+            <AddButton onClick={() => addRow("point")}>Add Point Cloud</AddButton>
           </CardHeader>
           <CardContent className="pt-6">
             {pointRows.length === 0 ? (
@@ -695,7 +667,7 @@ export default function ProjectDetailsPage() {
                 Manage project images and photos
               </p>
             </div>
-            <Button
+            <UploadButton
               onClick={() =>
                 navigate(`/project/${slug}/data/upload-images`, {
                   state: {
@@ -704,11 +676,9 @@ export default function ProjectDetailsPage() {
                   },
                 })
               }
-              className="bg-black hover:bg-gray-900 text-white"
             >
-              <Upload className="w-4 h-4 mr-2" />
               Upload Images
-            </Button>
+            </UploadButton>
           </CardHeader>
           <CardContent className="pt-6">
             <div className="flex flex-col items-center justify-center py-8 border-2 border-dashed border-gray-300 rounded-lg bg-gray-50/50">
@@ -769,7 +739,7 @@ export default function ProjectDetailsPage() {
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel className="border-gray-300">
+              <AlertDialogCancel>
                 Cancel
               </AlertDialogCancel>
               <AlertDialogAction
@@ -777,7 +747,7 @@ export default function ProjectDetailsPage() {
                   deleteRow(deleteDialog.type, deleteDialog.rowId);
                   setDeleteDialog({ open: false, type: null, rowId: null });
                 }}
-                className="bg-red-600 hover:bg-red-700 text-white"
+                className={buttonVariants({ variant: "destructive" })}
               >
                 Delete
               </AlertDialogAction>

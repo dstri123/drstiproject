@@ -8,6 +8,14 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import {
+  AddButton,
+  CancelButton,
+  DeleteButton,
+  EditButton,
+  SaveButton,
+  ViewButton,
+} from "@/components/ui/action-buttons";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
@@ -18,13 +26,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import {
-  Edit,
-  Trash2,
-  UserPlus,
   X,
   Image as ImageIcon,
   Box,
-  Eye,
 } from "lucide-react";
 import API from "../../api/axios";
 import { createProjectSlug } from "@/lib/utils";
@@ -282,30 +286,28 @@ export default function ProjectManagement() {
               </CardHeader>
               <CardContent className="pt-0 flex-1 flex flex-col justify-end">
                 <div className="grid grid-cols-2 gap-3">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full h-11 flex items-center justify-center gap-2 px-4"
+                  <ViewButton
+                    showLabel
+                    className="w-full"
                     onClick={(e) => {
                       e.stopPropagation();
                       setSelectedProjectId(project.id);
                     }}
                   >
-                    <Eye className="h-4 w-4 flex-shrink-0" />
-                    <span className="leading-none">View Details</span>
-                  </Button>
+                    View Details
+                  </ViewButton>
 
                   <Button
-                    variant="secondary"
+                    variant="outline"
                     size="sm"
-                    className="w-full flex items-center justify-center px-4 py-2"
+                    className="w-full"
                     onClick={(e) => {
                       e.stopPropagation();
                       navigate(`/viewer/${createProjectSlug(project)}`);
                     }}
                   >
-                    <Box className="w-4 h-4 mr-2 flex-shrink-0" />
-                    <span>3D Viewer</span>
+                    <Box />
+                    3D Viewer
                   </Button>
                 </div>
                 <div className="flex items-center justify-between text-xs text-muted-foreground mt-4">
@@ -393,17 +395,15 @@ export default function ProjectManagement() {
                     <p className="text-sm font-medium text-muted-foreground">
                       Assigned Users
                     </p>
-                    <Button
-                      variant="ghost"
+                    <AddButton
                       size="sm"
-                      className="h-8 text-xs text-primary"
                       onClick={() => {
                         setSelectedProjectForAssign(selectedProjectDetails);
                         setAssignOpen(true);
                       }}
                     >
-                      <UserPlus className="w-3 h-3 mr-1" /> Add User
-                    </Button>
+                      Add User
+                    </AddButton>
                   </div>
 
                   <div className="flex flex-wrap gap-2 p-3 border rounded-md min-h-[60px] bg-background">
@@ -452,42 +452,32 @@ export default function ProjectManagement() {
 
               <DialogFooter className="flex md:justify-between items-center sm:justify-between mt-2 pt-4 border-t">
                 <div className="flex gap-2 w-full md:w-auto mb-4 md:mb-0">
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  <EditButton
                     title="Edit Info"
                     aria-label="Edit Info"
-                    className="hover:bg-blue-50 hover:text-blue-600"
                     onClick={() => {
                       setEditData(selectedProjectDetails);
                       setEditOpen(true);
                     }}
-                  >
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  />
+                  <DeleteButton
                     title="Delete"
                     aria-label="Delete"
-                    className="hover:bg-red-50 hover:text-red-600"
                     onClick={() => {
                       deleteProject(selectedProjectDetails.id);
                     }}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  />
                 </div>
 
                 <Button
-                  className="w-full md:w-auto bg-primary text-primary-foreground hover:bg-primary/90"
+                  className="w-full md:w-auto"
                   onClick={() =>
                     navigate(
                       `/viewer/${createProjectSlug(selectedProjectDetails)}`,
                     )
                   }
                 >
-                  <Box className="w-4 h-4 mr-2" /> Open 3D Viewer
+                  <Box /> Open 3D Viewer
                 </Button>
               </DialogFooter>
             </>
@@ -557,10 +547,8 @@ export default function ProjectManagement() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={updateProject}>Update</Button>
+            <CancelButton onClick={() => setEditOpen(false)} />
+            <SaveButton onClick={updateProject}>Update</SaveButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -628,9 +616,7 @@ export default function ProjectManagement() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAssignOpen(false)}>
-              Cancel
-            </Button>
+            <CancelButton onClick={() => setAssignOpen(false)} />
             <Button onClick={assignUserToProject}>Assign</Button>
           </DialogFooter>
         </DialogContent>
@@ -664,10 +650,8 @@ export default function ProjectManagement() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRoleOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={updateUserRole}>Update</Button>
+            <CancelButton onClick={() => setRoleOpen(false)} />
+            <SaveButton onClick={updateUserRole}>Update</SaveButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

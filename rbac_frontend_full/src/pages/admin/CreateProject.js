@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { BackButton, CancelButton, DeleteButton, SubmitButton } from "@/components/ui/action-buttons";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
   Table,
@@ -12,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ArrowLeft, Loader2, CheckCircle2, AlertCircle, User, Mail, Image as ImageIcon, Trash2 } from "lucide-react";
+import { Loader2, CheckCircle2, AlertCircle, User, Mail, Image as ImageIcon } from "lucide-react";
 import API from "../../api/axios";
 import Topbar from "../../layouts/Topbar";
 import { useToast } from "../../components/ToastContainer";
@@ -279,13 +280,12 @@ export default function CreateProject() {
       <div className="-mt-4 -mx-4 sm:-mx-6 -mb-6 px-4 sm:px-6 py-8 min-h-[calc(100vh-4rem)] bg-white">
         <div className="max-w-6xl mx-auto">
           {/* Header */}
-          <button
+          <BackButton
             onClick={() => navigate("/admin/projects")}
-            className="flex items-center gap-2 text-black hover:text-gray-700 mb-6 transition-colors font-medium"
+            className="mb-6"
           >
-            <ArrowLeft className="w-4 h-4" />
             Back to Projects
-          </button>
+          </BackButton>
 
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-black mb-1">Create Project</h1>
@@ -308,16 +308,11 @@ export default function CreateProject() {
                     className="w-full h-full object-cover"
                   />
                 </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
+                <DeleteButton
                   onClick={removeImage}
                   title="Remove Image"
                   aria-label="Remove Image"
-                  className="hover:bg-red-50 hover:text-red-600"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                />
               </div>
             ) : (
               <label htmlFor="project-image" className="cursor-pointer">
@@ -725,7 +720,6 @@ export default function CreateProject() {
                           size="sm"
                           onClick={() => setAvailablePage((p) => Math.max(1, p - 1))}
                           disabled={availablePage === 1}
-                          className="border-gray-300 text-black text-xs hover:bg-gray-50"
                         >
                           Previous
                         </Button>
@@ -756,7 +750,6 @@ export default function CreateProject() {
                           size="sm"
                           onClick={() => setAvailablePage((p) => Math.min(availableTotalPages, p + 1))}
                           disabled={availablePage === availableTotalPages}
-                          className="border-gray-300 text-black text-xs hover:bg-gray-50"
                         >
                           Next
                         </Button>
@@ -767,7 +760,7 @@ export default function CreateProject() {
                     {tempSelectedContributors.length > 0 && (
                       <Button
                         onClick={assignContributors}
-                        className="w-full bg-black hover:bg-gray-900 text-white px-4 py-2.5 font-medium rounded-md flex items-center justify-center gap-2"
+                        className="w-full"
                       >
                         Assign ({tempSelectedContributors.length}) Contributor
                         {tempSelectedContributors.length !== 1 ? "s" : ""}
@@ -832,16 +825,11 @@ export default function CreateProject() {
                             </span>
                           </TableCell>
                           <TableCell className="py-3">
-                            <Button
-                              variant="ghost"
-                              size="sm"
+                            <DeleteButton
                               onClick={() => removeAssignedContributor(contributor.id)}
                               title="Unassign"
                               aria-label="Unassign"
-                              className="hover:bg-red-50 hover:text-red-600"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            />
                           </TableCell>
                         </TableRow>
                       ))}
@@ -861,7 +849,6 @@ export default function CreateProject() {
                         size="sm"
                         onClick={() => setAssignedPage((p) => Math.max(1, p - 1))}
                         disabled={assignedPage === 1}
-                        className="border-gray-300 text-black text-xs hover:bg-gray-50"
                       >
                         Previous
                       </Button>
@@ -885,7 +872,6 @@ export default function CreateProject() {
                         size="sm"
                         onClick={() => setAssignedPage((p) => Math.min(assignedTotalPages, p + 1))}
                         disabled={assignedPage === assignedTotalPages}
-                        className="border-gray-300 text-black text-xs hover:bg-gray-50"
                       >
                         Next
                       </Button>
@@ -908,27 +894,18 @@ export default function CreateProject() {
 
           {/* Action Buttons */}
           <div className="mt-8 flex gap-3">
-            <Button
-              variant="outline"
-              className="flex-1 border-gray-300 text-sm"
+            <CancelButton
+              className="flex-1"
               onClick={() => navigate("/admin/projects")}
-            >
-              Cancel
-            </Button>
-            <Button
-              className="flex-1 bg-black hover:bg-gray-900 text-white text-sm"
+            />
+            <SubmitButton
+              className="flex-1"
               onClick={handleSubmit}
-              disabled={loading || !formData.project_name.trim() || !formData.description.trim()}
+              disabled={!formData.project_name.trim() || !formData.description.trim()}
+              loading={loading}
             >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Creating...
-                </>
-              ) : (
-                "Create Project"
-              )}
-            </Button>
+              {loading ? "Creating..." : "Create Project"}
+            </SubmitButton>
           </div>
         </div>
       </div>

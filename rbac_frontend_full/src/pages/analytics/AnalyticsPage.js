@@ -13,6 +13,7 @@ import ContextPanel from "../viewer/layout/Sidebar";
 import API from "../../api/axios";
 import { createProjectSlug, getProjectIdFromSlug } from "@/lib/utils";
 import { fetchAsArrayBuffer, getFileUrl, parseIfc } from "@/lib/ifcModel";
+import { Button } from "@/components/ui/button";
 import {
   ChevronLeft,
   ChevronRight,
@@ -1199,20 +1200,9 @@ export function CompareScene({ uploadsByDate, initialDate }) {
           <span style={{ color: accent, fontWeight: 700, fontSize: 11 }}>
             {s === "A" ? "Side A" : "Side B"}
           </span>
-          <button
-            onClick={() => resetAlign(s)}
-            style={{
-              fontSize: 9,
-              padding: "2px 8px",
-              borderRadius: 5,
-              border: "1px solid #e2e8f0",
-              background: "#fff",
-              color: "#64748b",
-              cursor: "pointer",
-            }}
-          >
+          <Button variant="outline" size="sm" onClick={() => resetAlign(s)}>
             Reset
-          </button>
+          </Button>
         </div>
         {row("Rot X", "rx", -180, 180, 1, "°")}
         {row("Rot Y", "ry", -180, 180, 1, "°")}

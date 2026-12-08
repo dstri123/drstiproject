@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
-import { Merge, X, LoaderCircle, Eye, RefreshCw } from "lucide-react";
+import { Merge, LoaderCircle, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  CancelButton,
+  CloseButton,
+  RefreshButton,
+  ViewButton,
+} from "@/components/ui/action-buttons";
 import { formatCount, isActiveMerge, monthLabel } from "./useMonthlyMerge";
 
 // Confirmation + progress dialog for the calendar's "Merge Point Clouds"
@@ -21,24 +28,6 @@ const box = (bg, border, color) => ({
   fontSize: 12,
   lineHeight: 1.45,
   marginTop: 12,
-});
-
-const buttonStyle = (variant, disabled) => ({
-  display: "inline-flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 6,
-  minHeight: 34,
-  padding: "6px 14px",
-  borderRadius: 8,
-  fontSize: 12,
-  fontWeight: 600,
-  cursor: disabled ? "not-allowed" : "pointer",
-  opacity: disabled ? 0.55 : 1,
-  whiteSpace: "nowrap",
-  ...(variant === "primary"
-    ? { background: ACCENT, color: "#fff", border: `1px solid ${ACCENT}` }
-    : { background: "#fff", color: "#0f172a", border: "1px solid #cbd5e1" }),
 });
 
 const formatMeters = (m) => {
@@ -312,21 +301,13 @@ export default function MergePointCloudsDialog({
           >
             Merge Point Clouds
           </h2>
-          <button
+          <CloseButton
+            showLabel={false}
+            size="sm"
             onClick={onClose}
             title="Close dialog"
             aria-label="Close dialog"
-            style={{
-              background: "transparent",
-              border: "none",
-              cursor: "pointer",
-              color: "#64748b",
-              display: "flex",
-              padding: 4,
-            }}
-          >
-            <X size={16} />
-          </button>
+          />
         </div>
 
         <dl
@@ -362,12 +343,9 @@ export default function MergePointCloudsDialog({
         {loadError && (
           <div style={box("#fef2f2", "#fecaca", "#b91c1c")}>
             {loadError}{" "}
-            <button
-              onClick={refresh}
-              style={{ ...buttonStyle("secondary"), minHeight: 26, marginLeft: 6 }}
-            >
+            <RefreshButton size="sm" className="ml-1.5" onClick={refresh}>
               Retry
-            </button>
+            </RefreshButton>
           </div>
         )}
 
@@ -522,36 +500,37 @@ export default function MergePointCloudsDialog({
             marginTop: 16,
           }}
         >
-          <button onClick={onClose} style={buttonStyle("secondary")}>
+          <CancelButton onClick={onClose}>
             {running ? "Close" : "Cancel"}
-          </button>
+          </CancelButton>
           {completed?.file_url && !running && (
-            <button
+            <ViewButton
+              showLabel
+              size="default"
+              variant={upToDate ? "default" : "outline"}
               onClick={() => onView(completed)}
-              style={buttonStyle(upToDate ? "primary" : "secondary")}
               ref={upToDate ? primaryRef : undefined}
             >
-              <Eye size={14} />
               View merged
-            </button>
+            </ViewButton>
           )}
           {canMerge && (
-            <button
+            <Button
               ref={upToDate ? undefined : primaryRef}
+              variant={upToDate ? "outline" : "default"}
               onClick={() => start(Boolean(completed))}
               disabled={busy || blocked}
               aria-busy={busy}
-              style={buttonStyle(upToDate ? "secondary" : "primary", busy || blocked)}
             >
               {busy ? (
-                <LoaderCircle size={14} className="animate-spin" />
+                <LoaderCircle className="animate-spin" />
               ) : completed ? (
-                <RefreshCw size={14} />
+                <RefreshCw />
               ) : (
-                <Merge size={14} />
+                <Merge />
               )}
               {primaryLabel}
-            </button>
+            </Button>
           )}
         </div>
       </div>

@@ -10,8 +10,8 @@ import {
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft, Loader2, CheckCircle2, AlertCircle, User, Mail, Trash2, Edit } from "lucide-react";
+import { BackButton, CancelButton, DeleteButton, EditButton, SaveButton } from "@/components/ui/action-buttons";
+import { Loader2, CheckCircle2, AlertCircle, User, Mail } from "lucide-react";
 import API from "../../api/axios";
 import Topbar from "../../layouts/Topbar";
 import { useToast } from "../../components/ToastContainer";
@@ -184,13 +184,12 @@ export default function EditOrganization() {
       <div className="-mt-4 -mx-4 sm:-mx-6 -mb-6 px-4 sm:px-6 py-8 min-h-[calc(100vh-4rem)] bg-white">
         <div className="max-w-6xl mx-auto">
           {/* Header */}
-          <button
+          <BackButton
             onClick={() => navigate("/superadmin/organizations")}
-            className="flex items-center gap-2 text-black hover:text-gray-700 mb-6 transition-colors font-medium"
+            className="mb-6"
           >
-            <ArrowLeft className="w-4 h-4" />
             Back to Organizations
-          </button>
+          </BackButton>
 
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-black mb-1">
@@ -317,28 +316,18 @@ export default function EditOrganization() {
                           </TableCell>
                           <TableCell className="py-3">
                             <div className="flex items-center gap-2">
-                              <Button
-                                variant="ghost"
-                                size="sm"
+                              <EditButton
                                 onClick={() => handleEditAdmin(admin)}
                                 disabled={admin.has_dependencies}
                                 title={admin.has_dependencies ? "Cannot edit admin with dependencies" : "Edit admin"}
                                 aria-label="Edit admin"
-                                className="hover:bg-blue-50 hover:text-blue-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                              >
-                                <Edit className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
+                              />
+                              <DeleteButton
                                 onClick={() => handleDeleteAdmin(admin)}
                                 disabled={admin.has_dependencies}
                                 title={admin.has_dependencies ? `Cannot delete: has ${admin.projects_count} project(s)` : "Delete admin"}
                                 aria-label="Delete admin"
-                                className="hover:bg-red-50 hover:text-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
+                              />
                             </div>
                           </TableCell>
                         </TableRow>
@@ -377,27 +366,18 @@ export default function EditOrganization() {
 
           {/* Action Buttons - Full Width */}
           <div className="mt-8 flex gap-3">
-            <Button
-              variant="outline"
-              className="flex-1 border-gray-300 text-sm"
+            <CancelButton
+              className="flex-1"
               onClick={() => navigate("/superadmin/organizations")}
-            >
-              Cancel
-            </Button>
-            <Button
-              className="flex-1 bg-black hover:bg-gray-900 text-white text-sm"
+            />
+            <SaveButton
+              className="flex-1"
               onClick={handleSave}
-              disabled={saving || !newName.trim() || newName === org.organization_name}
+              disabled={!newName.trim() || newName === org.organization_name}
+              loading={saving}
             >
-              {saving ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                "Save Changes"
-              )}
-            </Button>
+              {saving ? "Saving..." : "Save Changes"}
+            </SaveButton>
           </div>
         </div>
       </div>
@@ -462,27 +442,18 @@ export default function EditOrganization() {
             )}
 
             <div className="flex gap-2 pt-4">
-              <Button
-                variant="outline"
-                className="flex-1 border-gray-300 text-sm"
+              <CancelButton
+                className="flex-1"
                 onClick={() => setEditingAdmin(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                className="flex-1 bg-black hover:bg-gray-900 text-white text-sm"
+              />
+              <SaveButton
+                className="flex-1"
                 onClick={handleSaveAdmin}
-                disabled={editSaving || checkingAdminEmail}
+                disabled={checkingAdminEmail}
+                loading={editSaving}
               >
-                {editSaving ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Saving...
-                  </>
-                ) : (
-                  "Save Admin"
-                )}
-              </Button>
+                {editSaving ? "Saving..." : "Save Admin"}
+              </SaveButton>
             </div>
           </div>
         </div>

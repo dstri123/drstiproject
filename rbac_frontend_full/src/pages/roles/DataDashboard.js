@@ -5,9 +5,9 @@ import {
   Loader2,
   Users,
   Image as ImageIcon,
-  Cuboid,
   Folder,
 } from "lucide-react";
+import { UploadButton, ViewButton } from "@/components/ui/action-buttons";
 import API from "../../api/axios";
 import { useNavigate } from "react-router-dom";
 import { createProjectSlug } from "@/lib/utils";
@@ -128,7 +128,8 @@ export default function DataDashboard() {
               <Button
                 onClick={handleClearFilters}
                 variant="outline"
-                className="col-span-2 sm:col-span-1 h-9 border-gray-300 text-black hover:bg-gray-100"
+                size="sm"
+                className="col-span-2 sm:col-span-1"
               >
                 Clear Filters
               </Button>
@@ -292,8 +293,7 @@ export default function DataDashboard() {
 
                     {/* Action Buttons */}
                     <div className="flex gap-2 pt-2 border-t border-gray-200">
-                      <Button
-                        variant="outline"
+                      <UploadButton
                         size="sm"
                         onClick={() =>
                           navigate(
@@ -303,21 +303,19 @@ export default function DataDashboard() {
                             },
                           )
                         }
-                        className="flex-1 border-gray-300 text-black text-xs hover:bg-gray-50"
+                        className="flex-1"
                       >
                         Upload Data
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
+                      </UploadButton>
+                      <ViewButton
+                        showLabel
                         onClick={() =>
                           navigate(`/viewer/${createProjectSlug(project)}`)
                         }
-                        className="flex-1 border-gray-300 text-black text-xs hover:bg-gray-50"
+                        className="flex-1"
                       >
-                        <Cuboid className="w-3 h-3 mr-1" />
                         3D Viewer
-                      </Button>
+                      </ViewButton>
                     </div>
 
                     {/* Project Management — reveals Project Overview and

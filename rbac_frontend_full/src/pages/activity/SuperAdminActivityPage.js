@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
 import {
   ArrowRight,
   Building2,
   ChevronDown,
   ChevronRight,
-  RefreshCw,
   ShieldCheck,
   UserX,
   Users,
 } from "lucide-react";
+import { RefreshButton, ViewButton } from "@/components/ui/action-buttons";
 import API from "../../api/axios";
 import { useToast } from "../../components/ToastContainer";
 import ActivityLogPage from "./ActivityLogPage";
@@ -91,13 +90,9 @@ export default function SuperAdminActivityPage() {
             <span className="text-gray-500">Last active: {formatDateTime(lastActivity)}</span>
           </div>
 
-          <Button
-            onClick={() => navigate(openPath)}
-            className="bg-black hover:bg-gray-900 text-white text-xs px-3 py-2 rounded-md flex items-center gap-1 whitespace-nowrap"
-          >
+          <ViewButton showLabel onClick={() => navigate(openPath)}>
             Open activity
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Button>
+          </ViewButton>
         </div>
 
         {isOpen && (
@@ -155,15 +150,13 @@ export default function SuperAdminActivityPage() {
             </p>
           </div>
           {tab === "admins" && (
-            <Button
+            <RefreshButton
+              showLabel={false}
               onClick={fetchAdmins}
-              variant="outline"
               title="Refresh"
               aria-label="Refresh"
-              className="border-gray-300 text-black p-2.5 rounded-md flex items-center justify-center hover:bg-gray-50"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            </Button>
+              className={loading ? "[&_svg]:animate-spin" : undefined}
+            />
           )}
         </div>
 

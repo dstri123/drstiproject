@@ -3,7 +3,7 @@ import API from "../../api/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/action-buttons";
 
 export default function CreateUser() {
   const [form, setForm] = useState({
@@ -137,13 +137,13 @@ export default function CreateUser() {
               </select>
             </div>
 
-            <Button
+            <SubmitButton
               className="w-full mt-2"
               onClick={createUser}
-              disabled={loading}
+              loading={loading}
             >
               {loading ? "Creating..." : "Create"}
-            </Button>
+            </SubmitButton>
           </div>
         </CardContent>
       </Card>

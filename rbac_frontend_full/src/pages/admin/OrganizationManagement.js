@@ -8,9 +8,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+import { AddButton, DeleteButton, EditButton } from "@/components/ui/action-buttons";
 import { Input } from "@/components/ui/input";
-import { Edit, Trash2, Plus, Building2, User, Calendar } from "lucide-react";
+import { Plus, Building2, User, Calendar } from "lucide-react";
 import API from "../../api/axios";
 import { useToast } from "../../components/ToastContainer";
 
@@ -83,13 +83,12 @@ export default function OrganizationManagement() {
             Manage all organizations and their admin users
           </p>
         </div>
-        <Button
+        <AddButton
           onClick={handleCreateClick}
-          className="bg-black hover:bg-gray-900 text-white px-4 py-2.5 font-medium rounded-md flex items-center gap-2 whitespace-nowrap w-full sm:w-auto justify-center sm:justify-start"
+          className="w-full sm:w-auto"
         >
-          <Plus className="w-4 h-4" />
           Create Organization
-        </Button>
+        </AddButton>
       </div>
 
       {/* Search Bar */}
@@ -171,27 +170,17 @@ export default function OrganizationManagement() {
 
                 <TableCell className="py-4 text-right">
                   <div className="flex items-center justify-end gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
+                    <EditButton
                       onClick={() => handleEdit(org)}
                       title="Edit"
                       aria-label="Edit"
-                      className="hover:bg-blue-50 hover:text-blue-600"
-                    >
-                      <Edit className="h-4 w-4" />
-                    </Button>
+                    />
 
-                    <Button
-                      variant="ghost"
-                      size="sm"
+                    <DeleteButton
                       onClick={() => deleteOrg(org.id)}
                       title="Delete"
                       aria-label="Delete"
-                      className="hover:bg-red-50 hover:text-red-600"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    />
                   </div>
                 </TableCell>
               </TableRow>
@@ -251,23 +240,17 @@ export default function OrganizationManagement() {
               </div>
 
               {/* Action Buttons */}
-              <div className="border-t border-gray-200 pt-3 flex gap-2">
-                <Button
+              <div className="border-t border-gray-200 pt-3 flex justify-end gap-2">
+                <EditButton
                   onClick={() => handleEdit(org)}
                   title="Edit"
                   aria-label="Edit"
-                  className="flex-1 bg-black hover:bg-gray-900 text-white py-1.5 rounded"
-                >
-                  <Edit className="w-4 h-4" />
-                </Button>
-                <Button
+                />
+                <DeleteButton
                   onClick={() => deleteOrg(org.id)}
                   title="Delete"
                   aria-label="Delete"
-                  className="flex-1 bg-black hover:bg-gray-900 text-white py-1.5 rounded border border-gray-400"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </Button>
+                />
               </div>
             </div>
           ))
