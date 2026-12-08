@@ -23,10 +23,16 @@ export default function ClippingPanel({ bounds, onClipChange, onReset }) {
     const [axis, side] = parseId(id);
     const lo = bounds[axis + 'min'];
     const hi = bounds[axis + 'max'];
-    const v = Math.max(lo, Math.min(hi, parseFloat(raw) || lo));
+    const parsed = parseFloat(raw);
+    // Empty/invalid input falls back to this side's own limit (0 is a valid value).
+    const fallback = side === 'min' ? lo : hi;
+    let v = Math.max(lo, Math.min(hi, Number.isNaN(parsed) ? fallback : parsed));
+    // Keep min <= max so the clip range can't invert.
+    if (side === 'min') v = Math.min(v, values[axis + 'max'] ?? hi);
+    else v = Math.max(v, values[axis + 'min'] ?? lo);
     setValues(prev => ({ ...prev, [id]: v }));
     onClipChange?.(axis, side, v);
-  }, [bounds, onClipChange]);
+  }, [bounds, values, onClipChange]);
 
   const step = useCallback((id, dir) => {
     if (!bounds) return;

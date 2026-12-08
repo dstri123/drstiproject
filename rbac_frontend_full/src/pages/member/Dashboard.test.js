@@ -47,7 +47,7 @@ test("View opens the viewer with the project's slug", async () => {
   API.get.mockResolvedValue({ data: [{ id: 7, project_name: "Tower A" }] });
   renderPage();
   await userEvent.click(await screen.findByTitle("View Project"));
-  expect(screen.getByText("viewer 7_Tower A")).toBeInTheDocument();
+  expect(screen.getByText("viewer tower-a")).toBeInTheDocument();
 });
 
 test("load error renders the empty state", async () => {

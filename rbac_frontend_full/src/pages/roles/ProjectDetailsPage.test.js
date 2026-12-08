@@ -98,7 +98,7 @@ test("Open 3D Viewer, Upload Images and Back navigate", async () => {
   mockGets();
   renderPage();
   await userEvent.click(await screen.findByRole("button", { name: /open 3d viewer/i }));
-  expect(screen.getByText(/at \/viewer\/5_Tower A/)).toBeInTheDocument();
+  expect(screen.getByText(/at \/viewer\/tower-a/)).toBeInTheDocument();
 });
 
 test("Upload Images passes the project id and name", async () => {

@@ -98,11 +98,11 @@ function mockGets(overrides = {}) {
   });
 }
 
-function renderPage({ role = "admin", path = "/viewer/7_Tower", props = {} } = {}) {
+function renderPage({ role = "admin", path = "/viewer/tower", props = {} } = {}) {
   localStorage.setItem("role", role);
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <ViewerPage projectSlug="7_Tower" {...props} />
+      <ViewerPage projectSlug="tower" {...props} />
     </MemoryRouter>,
   );
 }
@@ -219,8 +219,8 @@ describe("asset loading", () => {
   });
 
   test("does not load while the viewer route is not active", async () => {
-    renderPage({ path: "/analytics/7_Tower" });
-    // only useIssues fetches
+    // An id-bearing slug lets useIssues fetch; the asset loader must not.
+    renderPage({ path: "/analytics/tower-7", props: { projectSlug: "tower-7" } });
     await waitFor(() => expect(API.get).toHaveBeenCalled());
     expect(API.get.mock.calls.map((c) => c[0])).not.toContain("projects/");
   });
@@ -229,7 +229,7 @@ describe("asset loading", () => {
     const onDateChange = jest.fn();
     renderPage({ props: { onDateChange } });
     await waitFor(() =>
-      expect(onDateChange).toHaveBeenLastCalledWith("7_Tower", "2026-03-10"),
+      expect(onDateChange).toHaveBeenLastCalledWith("tower", "2026-03-10"),
     );
   });
 });
@@ -260,8 +260,8 @@ describe("role gating", () => {
 
   test("defaults to the viewer role when none is stored", async () => {
     render(
-      <MemoryRouter initialEntries={["/viewer/7_Tower"]}>
-        <ViewerPage projectSlug="7_Tower" />
+      <MemoryRouter initialEntries={["/viewer/tower"]}>
+        <ViewerPage projectSlug="tower" />
       </MemoryRouter>,
     );
     await waitLoaded();
