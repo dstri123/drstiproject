@@ -1,6 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import ReactDOM from "react-dom";
-import { X, Camera, Trash2, MapPin } from "lucide-react";
+import { Camera, MapPin } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  CancelButton,
+  CloseButton,
+  DeleteButton,
+  SubmitButton,
+} from "@/components/ui/action-buttons";
 import { ISSUE_PRIORITY, ISSUE_STATUS } from "./useIssues";
 
 /**
@@ -128,9 +135,13 @@ export default function IssueFormModal({
               by {issue.created_by_name} · {issue.created_at?.slice(0, 10)}
             </span>
           )}
-          <button type="button" onClick={onClose} style={iconBtn} title="Close">
-            <X size={15} />
-          </button>
+          <CloseButton
+            showLabel={false}
+            size="sm"
+            className="ml-auto"
+            onClick={onClose}
+            title="Close"
+          />
         </div>
 
         <div style={{ padding: 16, overflowY: "auto" }}>
@@ -139,8 +150,14 @@ export default function IssueFormModal({
             <div style={{ flex: 1, position: "relative" }}>
               <Thumb url={photoUrl} label="Site photo" />
               <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-                <label style={smallBtn}>
-                  <Camera size={12} /> {photoUrl ? "Replace" : "Add photo"}
+                <label
+                  className={buttonVariants({
+                    variant: "outline",
+                    size: "sm",
+                    className: "cursor-pointer",
+                  })}
+                >
+                  <Camera /> {photoUrl ? "Replace" : "Add photo"}
                   <input
                     type="file"
                     accept="image/*"
@@ -156,16 +173,15 @@ export default function IssueFormModal({
                   />
                 </label>
                 {photoUrl && (
-                  <button
-                    type="button"
-                    style={smallBtn}
+                  <DeleteButton
+                    showLabel
                     onClick={() => {
                       setPhoto(null);
                       setClearPhoto(true);
                     }}
                   >
                     Remove
-                  </button>
+                  </DeleteButton>
                 )}
               </div>
             </div>
@@ -244,32 +260,19 @@ export default function IssueFormModal({
 
         <div style={footer}>
           {editing && (
-            <button
-              type="button"
+            <DeleteButton
+              size="default"
               onClick={remove}
               disabled={saving}
               title="Delete"
               aria-label="Delete"
-              style={dangerBtn}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = "#fef2f2";
-                e.currentTarget.style.color = "#dc2626";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "transparent";
-                e.currentTarget.style.color = "#0f172a";
-              }}
-            >
-              <Trash2 size={16} />
-            </button>
+            />
           )}
           <span style={{ flex: 1 }} />
-          <button type="button" onClick={onClose} style={secondaryBtn}>
-            Cancel
-          </button>
-          <button type="submit" disabled={saving} style={primaryBtn}>
+          <CancelButton onClick={onClose}>Cancel</CancelButton>
+          <SubmitButton loading={saving}>
             {saving ? "Saving…" : editing ? "Save changes" : "Create issue"}
-          </button>
+          </SubmitButton>
         </div>
       </form>
     </div>,
@@ -344,14 +347,6 @@ const footer = {
   padding: "12px 16px",
   borderTop: "1px solid #f1f5f9",
 };
-const iconBtn = {
-  marginLeft: "auto",
-  border: "none",
-  background: "transparent",
-  cursor: "pointer",
-  color: "#64748b",
-  display: "flex",
-};
 const thumb = {
   height: 110,
   borderRadius: 8,
@@ -387,26 +382,4 @@ const errorBox = {
   background: "#fef2f2",
   borderRadius: 6,
   padding: "6px 8px",
-};
-const baseBtn = {
-  fontSize: 12,
-  fontWeight: 600,
-  padding: "7px 14px",
-  borderRadius: 6,
-  cursor: "pointer",
-  display: "flex",
-  alignItems: "center",
-  gap: 5,
-};
-const primaryBtn = { ...baseBtn, border: "none", background: "#4f46e5", color: "#fff" };
-const secondaryBtn = { ...baseBtn, border: "1px solid #e5e7eb", background: "#fff", color: "#475569" };
-// Same look as the app's delete buttons (ghost; red-50 / red-600 on hover).
-const dangerBtn = { ...baseBtn, padding: "7px 10px", border: "none", background: "transparent", color: "#0f172a" };
-const smallBtn = {
-  ...baseBtn,
-  fontSize: 11,
-  padding: "4px 8px",
-  border: "1px solid #e5e7eb",
-  background: "#fff",
-  color: "#475569",
 };

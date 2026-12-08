@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft,
-  Upload,
   Search,
   ChartGantt,
   Table2,
@@ -10,10 +8,8 @@ import {
   Plus,
   Maximize2,
   CalendarDays,
-  Trash2,
   FileSpreadsheet,
   Loader,
-  X,
   ChevronsDownUp,
   ChevronsUpDown,
   Box,
@@ -21,6 +17,15 @@ import {
 import API from "../../api/axios";
 import Header from "../viewer/layout/Header";
 import { useToast } from "../../components/ToastContainer";
+import { Button } from "@/components/ui/button";
+import {
+  BackButton,
+  CancelButton,
+  CloseButton,
+  DeleteButton,
+  SaveButton,
+  UploadButton,
+} from "@/components/ui/action-buttons";
 import { parseScheduleFile, parseDay, workdaysBetween } from "./scheduleParser";
 import GanttChart, { fmtRange } from "./GanttChart";
 import Schedule4DView from "./Schedule4DView";
@@ -161,30 +166,16 @@ function ProgressChip({ state }) {
 
 function ToolbarButton({ icon: Icon, label, onClick, active, primary, disabled, title }) {
   return (
-    <button
+    <Button
+      variant={primary ? "default" : active ? "secondary" : "outline"}
+      size={label ? "sm" : "iconSm"}
       onClick={onClick}
       disabled={disabled}
       title={title || label}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 6,
-        height: 32,
-        padding: label ? "0 12px" : "0 9px",
-        borderRadius: 6,
-        border: primary ? "none" : "1px solid #e2e8f0",
-        background: primary ? "#2563eb" : active ? "#eff6ff" : "#fff",
-        color: primary ? "#fff" : active ? "#2563eb" : "#334155",
-        fontSize: 13,
-        fontWeight: primary ? 600 : 500,
-        cursor: disabled ? "not-allowed" : "pointer",
-        opacity: disabled ? 0.5 : 1,
-        whiteSpace: "nowrap",
-      }}
     >
-      {Icon && <Icon size={15} />}
+      {Icon && <Icon />}
       {label}
-    </button>
+    </Button>
   );
 }
 
@@ -565,13 +556,7 @@ export default function ProjectDashboardPage() {
               height: 56,
             }}
           >
-            <button
-              onClick={() => navigate(-1)}
-              title="Back"
-              style={{ border: "none", background: "none", cursor: "pointer", color: "#64748b", display: "flex" }}
-            >
-              <ArrowLeft size={16} />
-            </button>
+            <BackButton showLabel={false} size="sm" onClick={() => navigate(-1)} title="Back" />
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 20, fontWeight: 700, color: "#0f172a", lineHeight: 1.1 }}>Project Dashboard</div>
               <div style={{ fontSize: 12, color: "#64748b", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -616,14 +601,16 @@ export default function ProjectDashboardPage() {
             )}
 
             <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
-              {schedule && <ToolbarButton icon={Trash2} onClick={clearSchedule} title="Remove uploaded schedule" />}
-              <ToolbarButton
-                icon={uploading ? Loader : Upload}
-                label={schedule ? "Replace schedule" : "Upload schedule"}
-                primary
-                disabled={uploading}
-                onClick={() => fileRef.current?.click()}
-              />
+              {schedule && (
+                <DeleteButton
+                  onClick={clearSchedule}
+                  title="Remove uploaded schedule"
+                  aria-label="Remove uploaded schedule"
+                />
+              )}
+              <UploadButton size="sm" loading={uploading} onClick={() => fileRef.current?.click()}>
+                {schedule ? "Replace schedule" : "Upload schedule"}
+              </UploadButton>
             </div>
           </div>
 
@@ -751,9 +738,9 @@ export default function ProjectDashboardPage() {
                   return (
                     <div style={{ margin: "8px 18px 0", fontSize: 12, color: "#64748b", flexShrink: 0 }}>
                       Schedule levels are mapped to model floors.{" "}
-                      <button onClick={() => setLevelMapOpen(true)} style={{ border: "none", background: "none", color: "#2563eb", cursor: "pointer", fontSize: 12, padding: 0 }}>
+                      <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setLevelMapOpen(true)}>
                         Edit mapping
-                      </button>
+                      </Button>
                     </div>
                   );
                 return null;
@@ -909,9 +896,7 @@ function Dialog({ title, subtitle, onClose, children, footer }) {
             <div style={{ fontSize: 16, fontWeight: 700, color: "#0f172a" }}>{title}</div>
             {subtitle && <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>{subtitle}</div>}
           </div>
-          <button onClick={onClose} title="Close" style={{ border: "none", background: "none", cursor: "pointer", color: "#64748b", display: "flex" }}>
-            <X size={18} />
-          </button>
+          <CloseButton showLabel={false} size="sm" onClick={onClose} title="Close" />
         </div>
         <div style={{ overflow: "auto", flex: 1 }}>{children}</div>
         {footer && <div style={{ padding: "12px 18px", borderTop: "1px solid #e5e7eb", display: "flex", justifyContent: "flex-end", gap: 8 }}>{footer}</div>}
@@ -973,8 +958,10 @@ function LevelMapDialog({ scheduleLevels, ifcLevels, levelMap, onSave, onClose }
       onClose={onClose}
       footer={
         <>
-          <ToolbarButton label="Cancel" onClick={onClose} />
-          <ToolbarButton label="Save mapping" primary onClick={() => onSave(draft)} />
+          <CancelButton size="sm" onClick={onClose} />
+          <SaveButton size="sm" onClick={() => onSave(draft)}>
+            Save mapping
+          </SaveButton>
         </>
       }
     >

@@ -1,5 +1,6 @@
 import React from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { BackButton } from "@/components/ui/action-buttons";
 
 export default function PhotoFolderView() {
   const { id } = useParams();
@@ -13,7 +14,7 @@ export default function PhotoFolderView() {
     return (
       <div>
         <h2>Folder not found</h2>
-        <button onClick={() => navigate(-1)}>Back</button>
+        <BackButton onClick={() => navigate(-1)}>Back</BackButton>
       </div>
     );
   }
@@ -21,7 +22,7 @@ export default function PhotoFolderView() {
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <button onClick={() => navigate(-1)}>Back</button>
+        <BackButton onClick={() => navigate(-1)}>Back</BackButton>
         <h2 style={{ margin: 0 }}>{folder.name}</h2>
       </div>
 

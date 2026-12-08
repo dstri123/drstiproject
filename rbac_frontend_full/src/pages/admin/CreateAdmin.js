@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Eye, EyeOff, Copy, CheckCircle2, AlertCircle, ArrowLeft, Zap, Loader } from "lucide-react";
+import { BackButton, SubmitButton, ViewButton } from "@/components/ui/action-buttons";
+import { Eye, EyeOff, Copy, CheckCircle2, AlertCircle, Zap, Loader } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import API from "../../api/axios";
 import Topbar from "../../layouts/Topbar";
@@ -198,13 +199,12 @@ export default function CreateOrganization() {
       <div className="-mt-4 -mx-4 sm:-mx-6 -mb-6 px-4 sm:px-6 py-8 min-h-[calc(100vh-4rem)] bg-white">
         <div className="max-w-6xl mx-auto">
           {/* Back Button */}
-          <button
+          <BackButton
             onClick={() => navigate("/superadmin/organizations")}
-            className="flex items-center gap-2 text-blue-600 hover:text-blue-800 mb-6 transition-colors"
+            className="mb-6"
           >
-            <ArrowLeft className="w-4 h-4" />
             Back to Organizations
-          </button>
+          </BackButton>
 
           {/* Header */}
           <div className="mb-8">
@@ -360,14 +360,15 @@ export default function CreateOrganization() {
                     <Label htmlFor="password" className="text-xs font-semibold text-black">
                       Password
                     </Label>
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
                       onClick={generatePassword}
-                      className="text-xs flex items-center gap-1 text-black hover:text-gray-700 font-medium transition-colors"
                     >
-                      <Zap className="w-3 h-3" />
+                      <Zap />
                       Generate
-                    </button>
+                    </Button>
                   </div>
                   <div className="relative">
                     <Input
@@ -478,13 +479,14 @@ export default function CreateOrganization() {
 
           {/* Submit Button - Full Width */}
           <div className="mt-8 space-y-3">
-            <Button
-              className="w-full px-4 py-2 bg-black hover:bg-gray-900 text-white rounded-md font-medium text-sm disabled:opacity-50"
+            <SubmitButton
+              className="w-full"
               onClick={createOrg}
-              disabled={!canSubmit || loading}
+              disabled={!canSubmit}
+              loading={loading}
             >
               {loading ? "Creating Organization..." : "Create Organization"}
-            </Button>
+            </SubmitButton>
 
             {!canSubmit && (
               <div className="rounded-lg border border-yellow-200 bg-yellow-50 p-3">
@@ -568,22 +570,23 @@ export default function CreateOrganization() {
 
           <div className="flex gap-3">
             <Button
-              className="flex-1 bg-black hover:bg-gray-900 text-white font-medium"
+              className="flex-1"
               onClick={copyCredentials}
             >
-              <Copy className="w-4 h-4 mr-2" />
+              <Copy />
               Copy All Credentials
             </Button>
-            <Button
-              variant="outline"
-              className="flex-1 border-green-300 text-green-700 hover:bg-green-100"
+            <ViewButton
+              showLabel
+              size="default"
+              className="flex-1"
               onClick={() => {
                 setCreatedCredentials(null);
                 navigate("/superadmin/organizations");
               }}
             >
               View Organizations
-            </Button>
+            </ViewButton>
           </div>
         </div>
       )}

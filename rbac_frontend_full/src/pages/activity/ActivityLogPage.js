@@ -20,14 +20,18 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   ChevronLeft,
   ChevronRight,
-  Download,
-  Edit,
-  Eye,
   History,
-  RefreshCw,
-  Trash2,
   X,
 } from "lucide-react";
+import {
+  CancelButton,
+  DeleteButton,
+  DownloadButton,
+  EditButton,
+  RefreshButton,
+  SaveButton,
+  ViewButton,
+} from "@/components/ui/action-buttons";
 import API from "../../api/axios";
 import { useToast } from "../../components/ToastContainer";
 import { formatDateTime, formatRole } from "./activityFormat";
@@ -282,37 +286,15 @@ export default function ActivityLogPage({
   // ── render helpers ────────────────────────────────────────────────────────
   const rowActions = (log) => (
     <div className="flex items-center justify-end gap-1">
-      <Button
-        variant="ghost"
-        size="sm"
+      <ViewButton
         onClick={() => setViewing(log)}
-        className="hover:bg-gray-100"
         title="View details"
-      >
-        <Eye className="h-4 w-4" />
-      </Button>
+        aria-label="View details"
+      />
       {canEdit && (
         <>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => openEdit(log)}
-            className="hover:bg-blue-50 hover:text-blue-600"
-            title="Edit"
-            aria-label="Edit"
-          >
-            <Edit className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => handleDelete(log)}
-            className="hover:bg-red-50 hover:text-red-600"
-            title="Delete"
-            aria-label="Delete"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
+          <EditButton onClick={() => openEdit(log)} />
+          <DeleteButton onClick={() => handleDelete(log)} />
         </>
       )}
     </div>
@@ -360,40 +342,35 @@ export default function ActivityLogPage({
           </div>
           <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
             {canEdit && selected.size > 0 && (
-              <Button
-                variant="ghost"
+              <DeleteButton
+                showLabel
+                size="default"
                 onClick={handleBulkDelete}
                 title={`Delete selected (${selected.size})`}
                 aria-label={`Delete selected (${selected.size})`}
-                className="hover:bg-red-50 hover:text-red-600 p-2.5 rounded-md flex items-center gap-1 justify-center"
               >
-                <Trash2 className="w-4 h-4" />
                 {/* Keep the count visible: it says how many rows will go. */}
                 <span className="text-xs font-medium">{selected.size}</span>
-              </Button>
+              </DeleteButton>
             )}
-            <Button
+            <RefreshButton
+              showLabel={false}
               onClick={() => {
                 fetchLogs();
                 fetchOptions();
               }}
-              variant="outline"
               title="Refresh"
               aria-label="Refresh"
-              className="border-gray-300 text-black p-2.5 rounded-md flex items-center justify-center hover:bg-gray-50"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            </Button>
-            <Button
+              className={loading ? "[&_svg]:animate-spin" : undefined}
+            />
+            <DownloadButton
+              showLabel={false}
               onClick={handleExport}
-              disabled={exporting || count === 0}
-              variant="outline"
+              disabled={count === 0}
+              loading={exporting}
               title={exporting ? "Exporting..." : "Export CSV"}
               aria-label={exporting ? "Exporting..." : "Export CSV"}
-              className="border-gray-300 text-black p-2.5 rounded-md flex items-center justify-center hover:bg-gray-50"
-            >
-              <Download className={`w-4 h-4 ${exporting ? "animate-pulse" : ""}`} />
-            </Button>
+            />
           </div>
         </div>
 
@@ -465,16 +442,17 @@ export default function ActivityLogPage({
               />
             </label>
             {hasFilters && (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   setFilters(EMPTY_FILTERS);
                   setPage(1);
                 }}
-                className="flex items-center gap-1 px-2 py-1.5 text-xs text-gray-600 hover:text-black"
               >
-                <X className="w-3 h-3" />
+                <X />
                 Clear filters
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -725,30 +703,14 @@ export default function ActivityLogPage({
           )}
           {viewing && canEdit && (
             <DialogFooter className="gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                title="Edit"
-                aria-label="Edit"
-                className="hover:bg-blue-50 hover:text-blue-600"
+              <EditButton
                 onClick={() => {
                   const log = viewing;
                   setViewing(null);
                   openEdit(log);
                 }}
-              >
-                <Edit className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                title="Delete"
-                aria-label="Delete"
-                className="hover:bg-red-50 hover:text-red-600"
-                onClick={() => handleDelete(viewing)}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              />
+              <DeleteButton onClick={() => handleDelete(viewing)} />
             </DialogFooter>
           )}
         </DialogContent>
@@ -785,12 +747,10 @@ export default function ActivityLogPage({
             </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setEditing(null)} disabled={saving}>
-              Cancel
-            </Button>
-            <Button onClick={handleSave} disabled={saving} className="bg-black hover:bg-gray-900 text-white">
+            <CancelButton onClick={() => setEditing(null)} disabled={saving} />
+            <SaveButton onClick={handleSave} loading={saving}>
               {saving ? "Saving..." : "Save"}
-            </Button>
+            </SaveButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { CloseButton } from "@/components/ui/action-buttons";
 import { viridisColor } from "../../enhancements/utils/colormap.js";
 
 // Small chart of one Camera Data column, one point/bar per camera.
@@ -118,25 +118,16 @@ export default function CameraDataChart({ column, tableData, cameraIds, onClose 
             ))}
           </div>
         )}
-        <button
-          type="button"
+        <CloseButton
+          showLabel={false}
+          size="sm"
           onClick={(e) => {
             e.stopPropagation();
             onClose?.();
           }}
           title="Hide chart"
-          style={{
-            border: "none",
-            background: "transparent",
-            color: "#94A3B8",
-            cursor: "pointer",
-            display: "grid",
-            placeItems: "center",
-            padding: 0,
-          }}
-        >
-          <X size={14} />
-        </button>
+          aria-label="Hide chart"
+        />
       </div>
     </div>
   );

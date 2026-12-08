@@ -1,5 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
+import { BackButton } from "@/components/ui/action-buttons";
 
 const DASHBOARD_PATHS = {
   superadmin: "/superadmin",
@@ -43,25 +44,13 @@ export default function Header() {
         >
           <span style={{ fontSize: 14 }}>🏗️</span>
         </div>
-        <button
+        <BackButton
+          size="sm"
           onClick={() => navigate(dashboardPath)}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            padding: "6px 10px",
-            background: "#f3f4f6",
-            border: "1px solid #e5e7eb",
-            borderRadius: 6,
-            color: "#374151",
-            fontSize: 11,
-            fontWeight: 600,
-            cursor: "pointer",
-          }}
           title="Back to Dashboard"
         >
           Dashboard
-        </button>
+        </BackButton>
         <div
           style={{
             paddingLeft: 12,

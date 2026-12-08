@@ -5,16 +5,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  ArrowLeft,
+  BackButton,
+  DeleteButton,
+  UploadButton,
+} from "@/components/ui/action-buttons";
+import {
   Upload,
   CheckCircle2,
-  Loader2,
   Image as ImageIcon,
   FolderOpen,
   Camera,
   FileJson,
   Star,
-  Trash2,
 } from "lucide-react";
 import Topbar from "../../layouts/Topbar";
 import { useToast } from "../../components/ToastContainer";
@@ -392,14 +394,9 @@ export default function PhotoUpload() {
       <div className="-mt-4 -mx-4 sm:-mx-6 -mb-6 min-h-[calc(100vh-4rem)] bg-white">
         <div className="px-4 sm:px-6 py-8 max-w-7xl mx-auto space-y-6">
           {/* Back Button */}
-          <Button
-            variant="ghost"
-            className="flex items-center gap-2 text-black hover:text-gray-700 mb-4"
-            onClick={() => navigate(-1)}
-          >
-            <ArrowLeft className="w-4 h-4" />
+          <BackButton className="mb-4" onClick={() => navigate(-1)}>
             Back
-          </Button>
+          </BackButton>
 
           {/* Header */}
           <div className="mb-8">
@@ -504,11 +501,12 @@ export default function PhotoUpload() {
                   <label className="flex-1">
                     <Button
                       type="button"
-                      className="w-full bg-black hover:bg-gray-900 text-white"
+                      variant="outline"
+                      className="w-full"
                       asChild
                     >
-                      <span className="cursor-pointer flex items-center justify-center gap-2">
-                        <Upload className="w-4 h-4" />
+                      <span className="cursor-pointer">
+                        <Upload />
                         Select ZIP File
                       </span>
                     </Button>
@@ -520,20 +518,13 @@ export default function PhotoUpload() {
                       className="hidden"
                     />
                   </label>
-                  <Button
+                  <UploadButton
                     onClick={handleZipUpload}
-                    disabled={!selectedZipFile || uploading}
-                    className="bg-black hover:bg-gray-900 text-white"
+                    disabled={!selectedZipFile}
+                    loading={uploading}
                   >
-                    {uploading ? (
-                      <>
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                        Uploading...
-                      </>
-                    ) : (
-                      "Extract & Upload"
-                    )}
-                  </Button>
+                    {uploading ? "Uploading..." : "Extract & Upload"}
+                  </UploadButton>
                 </div>
               </div>
 
@@ -584,15 +575,16 @@ export default function PhotoUpload() {
                       Latest
                     </label>
                   </div>
-                  <Button
+                  <UploadButton
+                    size="sm"
                     onClick={handleUploadCameraFile}
-                    disabled={uploadingCamera}
-                    className="w-full bg-black hover:bg-gray-900 text-white text-xs py-1.5"
+                    loading={uploadingCamera}
+                    className="w-full"
                   >
                     {uploadingCamera
                       ? "Uploading..."
                       : "Upload Camera File"}
-                  </Button>
+                  </UploadButton>
                 </div>
 
                 {cameraFiles.length > 0 && (
@@ -618,19 +610,12 @@ export default function PhotoUpload() {
                             {latestCameraFile.date}
                           </span>
                           <Star className="w-3 h-3 text-green-600 fill-green-600" />
-                          <Button
-                            size="sm"
-                            variant="ghost"
+                          <DeleteButton
                             onClick={() =>
                               deleteCameraFile(latestCameraFile.id)
                             }
                             disabled={cameraDeleteLoading}
-                            title="Delete"
-                            aria-label="Delete"
-                            className="hover:bg-red-50 hover:text-red-600"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          />
                         </div>
                       </div>
                     )}
@@ -695,15 +680,16 @@ export default function PhotoUpload() {
                       Latest
                     </label>
                   </div>
-                  <Button
+                  <UploadButton
+                    size="sm"
                     onClick={handleUploadMatrixFile}
-                    disabled={uploadingMatrix}
-                    className="w-full bg-black hover:bg-gray-900 text-white text-xs py-1.5"
+                    loading={uploadingMatrix}
+                    className="w-full"
                   >
                     {uploadingMatrix
                       ? "Uploading..."
                       : "Upload Matrix File"}
-                  </Button>
+                  </UploadButton>
                 </div>
 
                 {matrixFiles.length > 0 && (
@@ -729,19 +715,12 @@ export default function PhotoUpload() {
                             {latestMatrixFile.date}
                           </span>
                           <Star className="w-3 h-3 text-green-600 fill-green-600" />
-                          <Button
-                            size="sm"
-                            variant="ghost"
+                          <DeleteButton
                             onClick={() =>
                               deleteMatrixFile(latestMatrixFile.id)
                             }
                             disabled={matrixDeleteLoading}
-                            title="Delete"
-                            aria-label="Delete"
-                            className="hover:bg-red-50 hover:text-red-600"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          />
                         </div>
                       </div>
                     )}
@@ -824,17 +803,10 @@ export default function PhotoUpload() {
                         ✓ MOST RECENT
                       </div>
                     )}
-                    <Button
-                      size="sm"
-                      variant="ghost"
+                    <DeleteButton
                       onClick={deleteImageFolder}
                       disabled={folderDeleteLoading}
-                      title="Delete"
-                      aria-label="Delete"
-                      className="hover:bg-red-50 hover:text-red-600"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                    />
                   </div>
                 </div>
               </CardHeader>

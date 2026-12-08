@@ -35,6 +35,7 @@ import ClipBar from "./ClipBar";
 import { exportBlocker, exportCroppedPly } from "./exportPointCloud";
 import LeafletMap from "./LeafletMap";
 import API from "../../../../api/axios";
+import { Button } from "@/components/ui/button";
 
 // Same-origin-ish backend proxy for OSM tiles, so tile requests go through
 // our own API instead of directly to the OSM CDN. {z}/{x}/{y} are filled by
@@ -1769,24 +1770,16 @@ function ThreeViewer({
                       </div>
                     )}
                     {visible && !loading && (
-                      <button
+                      <Button
                         type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
                         onClick={() => gaussianData.hideGaussian()}
-                        style={{
-                          width: "100%",
-                          padding: "7px 10px",
-                          borderRadius: 7,
-                          border: "1px solid #CBD5E1",
-                          background: "#fff",
-                          color: "#334155",
-                          cursor: "pointer",
-                          fontSize: 12,
-                          fontWeight: 600,
-                        }}
                       >
                         Hide splats (
                         {gaussianData.gaussianPointCount.toLocaleString()})
-                      </button>
+                      </Button>
                     )}
                   </>
                 )}
@@ -2089,37 +2082,17 @@ function ThreeViewer({
           <div
             style={{ flexShrink: 0, display: "flex", gap: 8, marginTop: 10 }}
           >
-            <button
+            <Button
+              variant="outline"
+              className="flex-none"
               onClick={resetGeoLocation}
               title="Undo placement/scale and reset the panel"
-              style={{
-                flex: "0 0 auto",
-                padding: "10px 14px",
-                borderRadius: 12,
-                border: "1px solid #cbd5e1",
-                background: "#fff",
-                color: "#475569",
-                cursor: "pointer",
-                fontWeight: 600,
-              }}
             >
               Reset
-            </button>
-            <button
-              onClick={applyGeoLocation}
-              style={{
-                flex: 1,
-                padding: "10px 0",
-                borderRadius: 12,
-                border: "none",
-                background: "#2563eb",
-                color: "#fff",
-                cursor: "pointer",
-                fontWeight: 700,
-              }}
-            >
+            </Button>
+            <Button className="flex-1" onClick={applyGeoLocation}>
               Place Models
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -2211,8 +2184,9 @@ function ThreeViewer({
                   </option>
                 ))}
               </select>
-              <button
+              <Button
                 type="button"
+                size="sm"
                 disabled={!colorByColumn}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -2222,39 +2196,21 @@ function ThreeViewer({
                     data: cameraTableData,
                   });
                 }}
-                style={{
-                  padding: "4px 10px",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  borderRadius: 8,
-                  border: "1px solid #cbd5e1",
-                  background: colorByColumn ? "#2563eb" : "#f1f5f9",
-                  color: colorByColumn ? "#fff" : "#94a3b8",
-                  cursor: colorByColumn ? "pointer" : "not-allowed",
-                }}
               >
                 Apply Colors
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={(e) => {
                   e.stopPropagation();
                   resetCameraColors();
                   setCameraChart(null);
                 }}
-                style={{
-                  padding: "4px 10px",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  borderRadius: 8,
-                  border: "1px solid #cbd5e1",
-                  background: "#f8fafc",
-                  color: "#0f172a",
-                  cursor: "pointer",
-                }}
               >
                 Reset
-              </button>
+              </Button>
             </div>
           )}
 

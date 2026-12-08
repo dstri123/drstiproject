@@ -2,7 +2,8 @@ import React, { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Upload, Loader2, CheckCircle2, AlertCircle, Download } from "lucide-react";
+import { Upload, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { BackButton, DownloadButton } from "@/components/ui/action-buttons";
 import API from "../../api/axios";
 import { useToast } from "../../components/ToastContainer";
 
@@ -142,14 +143,9 @@ export default function IFCConverterTool() {
   return (
     <div className="px-4 sm:px-6 py-8 max-w-3xl mx-auto">
       {/* Back Button */}
-      <Button
-        variant="ghost"
-        className="flex items-center gap-2 text-black hover:text-gray-700 mb-6"
-        onClick={() => navigate("/tools")}
-      >
-        <ArrowLeft className="w-4 h-4" />
+      <BackButton className="mb-6" onClick={() => navigate("/tools")}>
         Back to Tools
-      </Button>
+      </BackButton>
 
       {/* Header */}
       <div className="mb-8">
@@ -245,11 +241,11 @@ export default function IFCConverterTool() {
             <Button
               onClick={handleConvert}
               disabled={!selectedFile || converting || conversionComplete}
-              className="flex-1 bg-black hover:bg-gray-900 text-white disabled:opacity-50"
+              className="flex-1"
             >
               {converting ? (
                 <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  <Loader2 className="animate-spin" />
                   Converting...
                 </>
               ) : (
@@ -258,13 +254,9 @@ export default function IFCConverterTool() {
             </Button>
 
             {conversionComplete && (
-              <Button
-                onClick={handleDownload}
-                className="flex-1 bg-green-600 hover:bg-green-700 text-white"
-              >
-                <Download className="w-4 h-4 mr-2" />
+              <DownloadButton onClick={handleDownload} className="flex-1">
                 Download FBX
-              </Button>
+              </DownloadButton>
             )}
           </div>
 

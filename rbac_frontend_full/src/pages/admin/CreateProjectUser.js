@@ -3,7 +3,7 @@ import API from "../../api/axios";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/action-buttons";
 
 const passwordRules = [
   {
@@ -221,13 +221,14 @@ export default function CreateProjectUser() {
               </select>
             </div>
 
-            <Button
+            <SubmitButton
               className="w-full mt-2"
               onClick={handleCreateUser}
               disabled={!canSubmit}
+              loading={loading}
             >
               {loading ? "Creating..." : "Create"}
-            </Button>
+            </SubmitButton>
           </div>
         </CardContent>
       </Card>

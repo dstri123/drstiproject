@@ -5,8 +5,8 @@ import AuthHeroPanel from "../../components/AuthHeroPanel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { BackButton } from "@/components/ui/action-buttons";
 import {
-  ArrowLeft,
   Mail,
   Lock,
   Eye,
@@ -46,14 +46,9 @@ const apiError = (err, fallback) =>
 
 function BackLink({ onClick, children }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-black transition-colors mb-5"
-    >
-      <ArrowLeft className="h-4 w-4" />
+    <BackButton onClick={onClick} size="sm" className="mb-5 -ml-3">
       {children}
-    </button>
+    </BackButton>
   );
 }
 
@@ -74,7 +69,8 @@ function PrimaryButton({ loading, loadingText, children, ...props }) {
     <Button
       {...props}
       disabled={loading || props.disabled}
-      className="w-full bg-black hover:bg-gray-900 text-white font-semibold text-sm py-2.5 rounded-lg transition-all disabled:bg-gray-300 disabled:text-gray-500 disabled:opacity-100"
+      size="lg"
+      className="w-full"
     >
       {loading ? (
         <span className="flex items-center justify-center gap-2">
@@ -175,21 +171,18 @@ function ContactAdminView({ role, admin, onBack, onSignIn }) {
             </div>
             {admin.email && (
               <div className="grid grid-cols-2 gap-2">
-                <a
-                  href={`mailto:${admin.email}?subject=${encodeURIComponent("Password reset request")}`}
-                  className="flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 py-2 text-sm font-medium text-gray-800 hover:border-gray-400 transition-colors"
-                >
-                  <Mail className="h-4 w-4" />
-                  Email
-                </a>
-                <button
-                  type="button"
-                  onClick={copyEmail}
-                  className="flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 py-2 text-sm font-medium text-gray-800 hover:border-gray-400 transition-colors"
-                >
-                  {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
+                <Button asChild variant="outline" size="sm">
+                  <a
+                    href={`mailto:${admin.email}?subject=${encodeURIComponent("Password reset request")}`}
+                  >
+                    <Mail />
+                    Email
+                  </a>
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={copyEmail}>
+                  {copied ? <Check className="text-green-600" /> : <Copy />}
                   {copied ? "Copied" : "Copy email"}
-                </button>
+                </Button>
               </div>
             )}
           </>
@@ -202,13 +195,9 @@ function ContactAdminView({ role, admin, onBack, onSignIn }) {
         Your admin can set a new password for your account. Sign in with it once they share it with you.
       </p>
 
-      <button
-        type="button"
-        onClick={onSignIn}
-        className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2.5 text-sm font-semibold text-black hover:bg-gray-100 transition-colors"
-      >
+      <BackButton onClick={onSignIn} className="w-full">
         Back to sign in
-      </button>
+      </BackButton>
     </>
   );
 }

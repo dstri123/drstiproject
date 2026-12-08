@@ -204,7 +204,8 @@ export default function Login() {
             <Button
               onClick={login}
               disabled={loading}
-              className="w-full bg-black hover:bg-gray-900 text-white font-semibold text-base py-2.5 rounded-lg transition-all mt-6"
+              size="lg"
+              className="w-full mt-6"
             >
               {loading ? "Signing in..." : "Sign in to account"}
             </Button>

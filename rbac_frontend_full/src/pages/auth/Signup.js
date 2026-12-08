@@ -371,7 +371,8 @@ export default function Signup() {
             <Button
               onClick={signup}
               disabled={!canSubmit || loading}
-              className="w-full bg-black hover:bg-gray-900 text-white font-semibold text-base py-2.5 rounded-lg transition-all mt-6 disabled:opacity-50"
+              size="lg"
+              className="w-full mt-6"
             >
               {loading ? "Creating account..." : "Create account"}
             </Button>
