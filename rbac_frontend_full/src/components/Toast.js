@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { X, CheckCircle2, AlertCircle, Info } from "lucide-react";
+import { CheckCircle2, AlertCircle, Info } from "lucide-react";
+import { CloseButton } from "@/components/ui/action-buttons";
 
 export default function Toast({
   message,
@@ -57,12 +58,12 @@ export default function Toast({
             {message}
           </p>
         </div>
-        <button
+        <CloseButton
+          showLabel={false}
+          size="sm"
           onClick={onClose}
-          className={`text-gray-500 hover:text-gray-700 transition-colors flex-shrink-0`}
-        >
-          <X className="w-4 h-4" />
-        </button>
+          className="flex-shrink-0"
+        />
       </div>
     </div>
   );

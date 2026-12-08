@@ -5,6 +5,7 @@ import { Loader, Maximize2, Pause, Play } from "lucide-react";
 import API from "../../api/axios";
 import { fetchAsArrayBuffer, getFileUrl, parseIfc } from "@/lib/ifcModel";
 import { isoDay } from "./scheduleParser";
+import { CloseButton } from "@/components/ui/action-buttons";
 
 // 4D view: the project's IFC model coloured by schedule status. The server
 // links every IFC element (by express ID) to its activity with the same rules
@@ -509,9 +510,13 @@ export default function Schedule4DView({
                 <div style={{ fontSize: 11, color: "#2563eb", fontWeight: 700 }}>{selected.id} · {selected.level}</div>
                 <div style={{ fontSize: 14, fontWeight: 700, color: "#0f172a", marginTop: 2 }}>{selected.name}</div>
               </div>
-              <button onClick={() => onSelect(null)} style={{ border: "none", background: "none", cursor: "pointer", color: "#94a3b8", fontSize: 16, lineHeight: 1 }} title="Clear selection">
-                ×
-              </button>
+              <CloseButton
+                showLabel={false}
+                size="sm"
+                onClick={() => onSelect(null)}
+                title="Clear selection"
+                aria-label="Clear selection"
+              />
             </div>
             <div style={{ marginTop: 8, display: "grid", gridTemplateColumns: "auto 1fr", gap: "3px 10px" }}>
               <span style={{ color: "#94a3b8" }}>Planned</span>

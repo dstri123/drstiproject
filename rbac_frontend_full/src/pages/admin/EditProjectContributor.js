@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
+import { BackButton, CancelButton, SaveButton } from "@/components/ui/action-buttons";
 import { Textarea } from "@/components/ui/textarea";
-import { ArrowLeft, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import API from "../../api/axios";
 import Topbar from "../../layouts/Topbar";
 import { useToast } from "../../components/ToastContainer";
@@ -181,13 +181,12 @@ export default function EditProjectContributor() {
       <div className="-mt-4 -mx-4 sm:-mx-6 -mb-6 px-4 sm:px-6 py-8 min-h-[calc(100vh-4rem)] bg-white">
         <div className="max-w-6xl mx-auto">
           {/* Header */}
-          <button
+          <BackButton
             onClick={() => navigate("/admin/project-user")}
-            className="flex items-center gap-2 text-black hover:text-gray-700 mb-6 transition-colors font-medium"
+            className="mb-6"
           >
-            <ArrowLeft className="w-4 h-4" />
             Back to Contributors
-          </button>
+          </BackButton>
 
           <div className="mb-8">
             <h1 className="text-3xl font-bold text-black mb-1">
@@ -373,27 +372,18 @@ export default function EditProjectContributor() {
 
           {/* Action Buttons */}
           <div className="mt-8 flex gap-3">
-            <Button
-              variant="outline"
-              className="flex-1 border-gray-300 text-sm"
+            <CancelButton
+              className="flex-1"
               onClick={() => navigate("/admin/project-user")}
-            >
-              Cancel
-            </Button>
-            <Button
-              className="flex-1 bg-black hover:bg-gray-900 text-white text-sm"
+            />
+            <SaveButton
+              className="flex-1"
               onClick={handleSubmit}
-              disabled={saving || checkingEmail}
+              disabled={checkingEmail}
+              loading={saving}
             >
-              {saving ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                "Save Changes"
-              )}
-            </Button>
+              {saving ? "Saving..." : "Save Changes"}
+            </SaveButton>
           </div>
         </div>
       </div>

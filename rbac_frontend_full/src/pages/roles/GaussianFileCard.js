@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
-import { FileText, Loader2, Save, Trash2, Upload } from "lucide-react";
+import { FileText, Loader2, Upload } from "lucide-react";
+import { DeleteButton, SaveButton } from "@/components/ui/action-buttons";
 import API from "../../api/axios";
 import { useToast } from "../../components/ToastContainer";
 
@@ -115,18 +116,13 @@ export default function GaussianFileCard({
             {description}
           </p>
         </div>
-        <Button
+        <SaveButton
           onClick={save}
-          disabled={saving || !file || !projectId}
-          className="bg-black hover:bg-gray-900 text-white"
+          disabled={!file || !projectId}
+          loading={saving}
         >
-          {saving ? (
-            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-          ) : (
-            <Save className="w-4 h-4 mr-2" />
-          )}
           {saving && progress ? `Saving ${progress}%` : "Save"}
-        </Button>
+        </SaveButton>
       </CardHeader>
 
       <CardContent className="pt-2 space-y-4">
@@ -150,9 +146,9 @@ export default function GaussianFileCard({
             <Button
               variant="outline"
               onClick={() => inputRef.current?.click()}
-              className="border-gray-300 shrink-0"
+              className="shrink-0"
             >
-              <Upload className="w-4 h-4 mr-1" /> Choose {accept}
+              <Upload /> Choose {accept}
             </Button>
             <span className="text-xs text-gray-600 truncate">
               {file
@@ -202,17 +198,7 @@ export default function GaussianFileCard({
                       {new Date(item.uploaded_at).toLocaleString()}
                     </td>
                     <td className="px-3 py-1.5 border-b border-gray-100 text-right">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => remove(item)}
-                        title="Delete"
-                        aria-label="Delete"
-                        className="hover:bg-red-50 hover:text-red-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                      <DeleteButton onClick={() => remove(item)} />
                     </td>
                   </tr>
                 ))}

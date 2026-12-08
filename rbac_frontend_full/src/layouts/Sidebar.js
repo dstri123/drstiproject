@@ -7,11 +7,12 @@ import {
   LayoutDashboard,
   Settings,
   LogOut,
-  X,
   Wrench,
   History,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { CloseButton } from "@/components/ui/action-buttons";
 import { useEffect, useState } from "react";
 
 export default function Sidebar({ isOpen, onClose }) {
@@ -177,12 +178,12 @@ export default function Sidebar({ isOpen, onClose }) {
         }}
       >
         {/* Close button for mobile */}
-        <button
+        <CloseButton
+          showLabel={false}
+          size="sm"
           onClick={onClose}
-          className="absolute top-4 right-4 md:hidden p-1 hover:bg-gray-100 rounded-md"
-        >
-          <X className="w-5 h-5 text-gray-600" />
-        </button>
+          className="absolute top-4 right-4 md:hidden"
+        />
 
         {/* Main Navigation */}
         <div>
@@ -251,13 +252,15 @@ export default function Sidebar({ isOpen, onClose }) {
               <span>Settings</span>
             </button>
 
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               onClick={handleLogout}
-              className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md transition-colors text-xs font-medium bg-gray-100 hover:bg-gray-200 text-black border border-gray-300"
+              className="w-full justify-start"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut />
               <span>Logout</span>
-            </button>
+            </Button>
           </div>
 
           {/* Copyright */}

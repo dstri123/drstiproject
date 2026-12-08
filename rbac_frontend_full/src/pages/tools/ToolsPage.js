@@ -1,8 +1,8 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { ArrowRight, FileText } from "lucide-react";
+import { ViewButton } from "@/components/ui/action-buttons";
+import { FileText } from "lucide-react";
 
 export default function ToolsPage() {
   const navigate = useNavigate();
@@ -46,13 +46,14 @@ export default function ToolsPage() {
                 {tool.description}
               </p>
 
-              <Button
-                className="w-full bg-black hover:bg-gray-900 text-white"
+              <ViewButton
+                showLabel
+                size="default"
+                className="w-full"
                 onClick={() => navigate(tool.path)}
               >
                 Open Tool
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Button>
+              </ViewButton>
             </CardContent>
           </Card>
         ))}

@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { DownloadButton } from "@/components/ui/action-buttons";
 
 const AXIS_COLORS = { x: "#dc2626", y: "#16a34a", z: "#2563eb" };
 
@@ -222,49 +224,23 @@ export default function ClipBar({
                 <option value="original">Original coords</option>
                 <option value="aligned">Aligned (Z-up)</option>
               </select>
-              <button
-                type="button"
+              <DownloadButton
+                size="sm"
                 onClick={() => onExportPly(exportFrame)}
-                disabled={exportingPly || !!exportDisabledReason}
+                loading={exportingPly}
+                disabled={!!exportDisabledReason}
                 title={
                   exportDisabledReason ||
                   "Download the point cloud inside the box as PLY (full resolution)"
                 }
-                style={{
-                  padding: "6px 14px",
-                  fontSize: 12,
-                  fontWeight: 600,
-                  borderRadius: 8,
-                  border: "1px solid #2563eb",
-                  background:
-                    exportingPly || exportDisabledReason ? "#93c5fd" : "#2563eb",
-                  color: "#ffffff",
-                  cursor:
-                    exportingPly || exportDisabledReason ? "not-allowed" : "pointer",
-                  whiteSpace: "nowrap",
-                }}
               >
                 {exportingPly ? "Exporting…" : "Export PLY"}
-              </button>
+              </DownloadButton>
             </div>
           )}
-          <button
-            type="button"
-            onClick={reset}
-            style={{
-              padding: "6px 14px",
-              fontSize: 12,
-              fontWeight: 600,
-              borderRadius: 8,
-              border: "1px solid #cbd5e1",
-              background: "#ffffff",
-              color: "#0f172a",
-              cursor: "pointer",
-              whiteSpace: "nowrap",
-            }}
-          >
+          <Button type="button" variant="outline" size="sm" onClick={reset}>
             Reset
-          </button>
+          </Button>
         </div>
       </div>
     </div>

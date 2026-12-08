@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
-import { CheckCircle2, AlertCircle, Loader2, Camera } from "lucide-react";
+import { SaveButton, UploadButton } from "@/components/ui/action-buttons";
+import { CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
 import API from "../../api/axios";
 import Topbar from "../../layouts/Topbar";
 import { useToast } from "../../components/ToastContainer";
@@ -241,14 +241,13 @@ export default function AdminProfile() {
                         {initials}
                       </div>
                     )}
-                    <button
-                      type="button"
+                    <UploadButton
+                      size="sm"
                       onClick={() => fileInputRef.current?.click()}
-                      className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-md bg-white/95 px-3 py-1.5 text-xs font-semibold text-black shadow-md hover:bg-white transition-colors"
+                      className="absolute bottom-3 right-3"
                     >
-                      <Camera className="w-3.5 h-3.5" />
                       Change photo
-                    </button>
+                    </UploadButton>
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -401,20 +400,14 @@ export default function AdminProfile() {
                     </div>
                   )}
 
-                  <Button
-                    className="px-4 py-2 bg-black hover:bg-gray-900 text-white rounded-md font-medium text-sm w-full"
+                  <SaveButton
+                    className="w-full"
                     onClick={handleSubmit}
-                    disabled={!isFormValid || saving || loading}
+                    disabled={!isFormValid || loading}
+                    loading={saving}
                   >
-                    {saving ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Saving...
-                      </>
-                    ) : (
-                      "Save Changes"
-                    )}
-                  </Button>
+                    {saving ? "Saving..." : "Save Changes"}
+                  </SaveButton>
                 </div>
               </div>
             </div>

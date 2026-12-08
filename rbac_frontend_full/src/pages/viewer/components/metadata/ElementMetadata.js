@@ -1,4 +1,5 @@
 import React from "react";
+import { SaveButton } from "@/components/ui/action-buttons";
 
 function ElementMetadata({
   selectedElement,
@@ -127,23 +128,13 @@ function ElementMetadata({
           {/* NEW — saves the current overlap data (per-element overlapping
               point counts) to the backend, so Progress Assessment can use it
               instead of re-deriving overlap from the saved alignment. */}
-          <button
+          <SaveButton
+            size="sm"
+            className="mt-2.5 w-full"
             onClick={() => onSaveOverlapData?.()}
-            style={{
-              marginTop: "10px",
-              width: "100%",
-              padding: "6px 10px",
-              fontSize: "12px",
-              fontWeight: "bold",
-              borderRadius: "6px",
-              border: "1px solid #4f46e5",
-              cursor: "pointer",
-              backgroundColor: "#4f46e5",
-              color: "white",
-            }}
           >
             Save Data
-          </button>
+          </SaveButton>
         </div>
       </div>
 

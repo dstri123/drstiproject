@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from "react";
-import { MapPin, Download, X, Eye, EyeOff } from "lucide-react";
+import { MapPin, X, Eye, EyeOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DownloadButton } from "@/components/ui/action-buttons";
 import { ISSUE_STATUS, isOverdue } from "./useIssues";
 
 const FILTERS = [
@@ -47,21 +49,17 @@ export default function IssuesPanel({
 
   return (
     <div>
-      <button
+      <Button
+        variant={pinMode ? "outline" : "default"}
+        size="sm"
+        className="mb-1 w-full"
         onClick={onTogglePinMode}
         disabled={!hasBim && !pinMode}
         title={hasBim ? "" : "Load a BIM model to pin issues"}
-        style={{
-          ...btn,
-          background: pinMode ? "#4f46e5" : "#eef2ff",
-          borderColor: pinMode ? "#4f46e5" : "#c7d2fe",
-          color: pinMode ? "#fff" : "#3730a3",
-          opacity: !hasBim && !pinMode ? 0.5 : 1,
-        }}
       >
-        {pinMode ? <X size={12} /> : <MapPin size={12} />}
+        {pinMode ? <X /> : <MapPin />}
         {pinMode ? "Cancel pinning" : "Pin new issue"}
-      </button>
+      </Button>
       {pinMode && (
         <div style={hint}>
           Click a spot on the model to place the issue. Esc cancels.
@@ -80,21 +78,14 @@ export default function IssuesPanel({
             </option>
           ))}
         </select>
-        <button
+        <DownloadButton
+          size="sm"
           onClick={exportShown}
           disabled={!shown.length || exporting}
           title="Export these issues as BCF 2.1 (Revit, Navisworks, Solibri…)"
-          style={{
-            ...btn,
-            width: "auto",
-            marginBottom: 0,
-            background: "#fff",
-            color: "#475569",
-            opacity: !shown.length || exporting ? 0.5 : 1,
-          }}
         >
-          <Download size={12} /> BCF
-        </button>
+          BCF
+        </DownloadButton>
       </div>
 
       {loading && !issues.length ? (
@@ -145,20 +136,6 @@ export default function IssuesPanel({
   );
 }
 
-const btn = {
-  width: "100%",
-  padding: "7px 10px",
-  borderRadius: 5,
-  border: "1px solid #e5e7eb",
-  fontSize: 11,
-  fontWeight: 600,
-  cursor: "pointer",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: 6,
-  marginBottom: 4,
-};
 const hint = {
   fontSize: 10.5,
   color: "#4338ca",
