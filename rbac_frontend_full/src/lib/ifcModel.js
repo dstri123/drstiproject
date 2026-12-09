@@ -49,9 +49,24 @@ function getIfcLoader() {
   return ifcLoaderSingleton;
 }
 
+// web-ifc prints INFO lines ("Parsing Model using IFC2X3 Schema") on every
+// parse. Initialise its API ourselves (web-ifc-three skips Init when the wasm
+// module is already loaded) and keep only errors. 3 = LogLevel.LOG_LEVEL_ERROR.
+const WEB_IFC_LOG_LEVEL_ERROR = 3;
+async function quietIfcApi(loader) {
+  const api = loader?.ifcManager?.ifcAPI;
+  if (!api || api.wasmModule !== undefined || typeof api.Init !== "function") return;
+  await api.Init();
+  api.SetLogLevel?.(WEB_IFC_LOG_LEVEL_ERROR);
+}
+
 // Parse an IFC file's bytes into a web-ifc-three IFCModel mesh, one at a time.
 export function parseIfc(buffer) {
-  const run = ifcLoadQueue.then(() => getIfcLoader().parse(buffer));
+  const run = ifcLoadQueue.then(async () => {
+    const loader = getIfcLoader();
+    await quietIfcApi(loader);
+    return loader.parse(buffer);
+  });
   ifcLoadQueue = run.catch(() => {});
   return run;
 }

@@ -35,7 +35,6 @@ export default function DashboardLayout() {
   return (
     <div className="min-h-screen bg-slate-50">
       <Topbar onMenuClick={() => {
-        console.log("Menu clicked, sidebar was:", sidebarOpen, "now:", !sidebarOpen);
         setSidebarOpen(!sidebarOpen);
       }} />
 
@@ -43,7 +42,6 @@ export default function DashboardLayout() {
         <Sidebar
           isOpen={sidebarOpen}
           onClose={() => {
-            console.log("Closing sidebar");
             setSidebarOpen(false);
           }}
         />

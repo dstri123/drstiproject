@@ -315,10 +315,6 @@ export default function ContextPanel(props) {
             {/* ✅ NEW — SAM construction segmentation, moved inside {pointFile && ...} */}
             <button
               onClick={() => {
-                console.log(
-                  "SAM button clicked, toggleSemanticSegmentation is:",
-                  toggleSemanticSegmentation,
-                );
                 toggleSemanticSegmentation?.();
               }}
               disabled={isSamRunning}

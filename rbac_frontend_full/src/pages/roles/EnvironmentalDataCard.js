@@ -117,7 +117,12 @@ export default function EnvironmentalDataCard({ projectId }) {
     }
     let cancelled = false;
     fetch(new URL(file.file, API.defaults.baseURL).href)
-      .then((r) => r.text())
+      .then((r) => {
+        // A missing file returns the server's HTML error page; parsing that
+        // as images.txt produced junk camera ids ("10px", "True</code>").
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.text();
+      })
       .then((text) => !cancelled && setCameraNames(parseCameraNames(text)))
       .catch(() => !cancelled && setCameraNames([]));
     return () => {
