@@ -474,8 +474,6 @@ function ThreeViewer({
     });
 
     overlappedTransformsRef.current = savedTransforms;
-
-    console.log("OVERLAPPED POSITION SAVED FOR RESET", savedTransforms);
   }, [alignmentLocked, modelData.bimModel, modelData.pcModel]);
 
   // Whether the visual crop box (edges/handles) is shown. Clipping stays on
@@ -2422,8 +2420,6 @@ function ThreeViewer({
                     model.scale.copy(savedTransform.scale);
                     model.updateMatrix();
                     model.updateMatrixWorld(true);
-
-                    console.log("Reset to ALIGNED position:", label);
 
                     setScaleFactor((prev) => ({
                       ...prev,

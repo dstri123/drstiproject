@@ -98,7 +98,7 @@ describe("EnvironmentalDataCard", () => {
 
   beforeEach(() => {
     global.fetch = jest.fn(() =>
-      Promise.resolve({ text: () => Promise.resolve("1 1 0 0 0 0 0 0 1 cam2.jpg\n1 2 -1\n2 1 0 0 0 0 0 0 1 cam10.jpg\n\n") }),
+      Promise.resolve({ ok: true, text: () => Promise.resolve("1 1 0 0 0 0 0 0 1 cam2.jpg\n1 2 -1\n2 1 0 0 0 0 0 0 1 cam10.jpg\n\n") }),
     );
     jest.spyOn(window, "confirm").mockReturnValue(true);
   });
@@ -275,5 +275,22 @@ describe("EnvironmentalDataCard", () => {
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     expect(await screen.findByText(`Camera IDs from "b" camera file (${today()}).`)).toBeInTheDocument();
     expect(screen.getByText("No cameras yet")).toBeInTheDocument();
+  });
+
+  test("a missing camera file (404 HTML page) adds no junk camera ids", async () => {
+    // Django's 404 page; its lines must not be parsed as images.txt.
+    const html = [
+      "<style>",
+      "  td { padding: 0 0 0 0 0 0 0 0 10px c1 }",
+      "</style>",
+      "<code>a b c d e f g h i True</code>",
+    ].join("\n");
+    global.fetch = jest.fn(() => Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve(html) }));
+    mockGets({ cameras: [{ id: 1, file: "http://s/gone.txt", date: today(), batch_name: "b", is_latest: true }] });
+    render(<EnvironmentalDataCard projectId={5} />);
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+    expect(await screen.findByText("No cameras yet")).toBeInTheDocument();
+    expect(screen.queryByText("10px")).not.toBeInTheDocument();
+    expect(screen.queryByText("True</code>")).not.toBeInTheDocument();
   });
 });

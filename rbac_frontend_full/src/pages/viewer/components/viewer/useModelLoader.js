@@ -29,6 +29,17 @@ function getIfcLoader() {
   return ifcLoaderSingleton;
 }
 
+// web-ifc prints INFO lines ("Parsing Model using IFC2X3 Schema") on every
+// parse. Initialise its API ourselves (web-ifc-three skips Init when the wasm
+// module is already loaded) and keep only errors. 3 = LogLevel.LOG_LEVEL_ERROR.
+const WEB_IFC_LOG_LEVEL_ERROR = 3;
+async function quietIfcApi(loader) {
+  const api = loader?.ifcManager?.ifcAPI;
+  if (!api || api.wasmModule !== undefined || typeof api.Init !== "function") return;
+  await api.Init();
+  api.SetLogLevel?.(WEB_IFC_LOG_LEVEL_ERROR);
+}
+
 // ─── Constants ────────────────────────────────────────────────────────────────
 const COMPRESSION_THRESHOLD_BYTES = 700 * 1024 * 1024; // 700 MB
 const RETAIN_RATIO = 0.7;
@@ -219,7 +230,18 @@ prop && typeof prop === "object" && "value" in prop ? prop.value : prop;
 export async function buildIfcSpatialTree(model, geometryIds) {
 const manager = model?.ifcManager;
 if (!manager || model.modelID == null) return null;
-const raw = await manager.getSpatialStructure(model.modelID, true);
+// Read through the active property provider directly: the PropertyManager
+// wrapper (manager.properties) prints a "poor performance" console.warn
+// whenever properties are included without the JSON workflow, and the tree
+// needs Name / Elevation. IFCManager -> .properties (PropertyManager) ->
+// .currentProps (WebIfc / JSON provider, which doesn't warn).
+const propertyManager = manager.properties;
+propertyManager?.updateCurrentProps?.();
+const props = propertyManager?.currentProps;
+const raw =
+  typeof props?.getSpatialStructure === "function"
+    ? await props.getSpatialStructure(model.modelID, true)
+    : await manager.getSpatialStructure(model.modelID, true);
 if (!raw) return null;
 
 const seen = new Set();
@@ -368,7 +390,6 @@ function autoUpright(object) {
   if (size.y > size.z * 1.2) {
     object.rotation.x = -Math.PI / 2; // map +Z (old up) onto +Y
     object.updateMatrixWorld(true);
-    console.info("[Viewer] Z-up data detected — rotated upright.");
     return true;
   }
   return false;
@@ -520,27 +541,6 @@ function ransacSegment(geometry) {
     result[i * 3 + 1] = Math.round(c[1] * 255);
     result[i * 3 + 2] = Math.round(c[2] * 255);
   }
-
-  console.info(
-    `[RANSAC] Detected ${planes.length} planes from ${total.toLocaleString()} points.`,
-  );
-  planes.forEach((p, i) => {
-    const label =
-      Math.abs(p.ny) > 0.7
-        ? p.ny > 0
-          ? "floor"
-          : "ceiling"
-        : Math.abs(p.nx) > Math.abs(p.nz)
-          ? p.nx > 0
-            ? "east wall"
-            : "west wall"
-          : p.nz > 0
-            ? "north wall"
-            : "south wall";
-    console.info(
-      `  Plane ${i}: ${label}  normal=(${p.nx.toFixed(2)}, ${p.ny.toFixed(2)}, ${p.nz.toFixed(2)})`,
-    );
-  });
 
   return result;
 }
@@ -778,6 +778,7 @@ export default function useModelLoader(sceneData, props) {
     if (!url) throw new Error("Unable to read IFC file.");
     try {
       const loader = getIfcLoader();
+      await quietIfcApi(loader);
       const ifcModel = await new Promise((resolve, reject) => {
         loader.load(url, resolve, undefined, (err) =>
           reject(
@@ -796,7 +797,6 @@ export default function useModelLoader(sceneData, props) {
   const applySavedTransform = (object, transform) => {
     if (!object || !transform || typeof transform !== "object") return;
 
-    console.debug("[useModelLoader] applySavedTransform", transform);
     if (Array.isArray(transform.position) && transform.position.length === 3) {
       object.position.fromArray(transform.position);
     }
@@ -811,22 +811,6 @@ export default function useModelLoader(sceneData, props) {
     }
     object.updateMatrix();
     object.updateMatrixWorld(true);
-    // log world transform after applying
-    try {
-      const wp = new THREE.Vector3();
-      const wq = new THREE.Quaternion();
-      const ws = new THREE.Vector3();
-      object.getWorldPosition(wp);
-      object.getWorldQuaternion(wq);
-      object.getWorldScale(ws);
-      console.debug("[useModelLoader] object world transform", {
-        position: wp.toArray(),
-        quaternion: wq.toArray(),
-        scale: ws.toArray(),
-      });
-    } catch (e) {
-      console.debug("[useModelLoader] world transform log failed", e);
-    }
   };
 
   const fitCameraToObjects = useCallback(
@@ -916,7 +900,6 @@ export default function useModelLoader(sceneData, props) {
       if (isCancelled || !sceneRef.current) return;
       let meshCount = 0;
       const categoryMap = new Map(); // NEW — category -> [names]
-      const categoryCounts = {};
       const isIfcModel = typeof object.getIfcType === "function";
       const expressIDs = isIfcModel ? collectIfcExpressIds(object) : null;
       if (expressIDs?.length) {
@@ -940,7 +923,6 @@ export default function useModelLoader(sceneData, props) {
           }
           const category = categorizeIfcType(ifcType);
           const elementName = `${ifcType || "IFC"} #${expressID}`;
-          categoryCounts[category] = (categoryCounts[category] || 0) + 1;
           if (!categoryMap.has(category)) categoryMap.set(category, []);
           categoryMap.get(category).push(elementName);
         }
@@ -957,7 +939,6 @@ export default function useModelLoader(sceneData, props) {
               child.parent.name.trim()) ||
             `Element ${meshCount}`;
           const category = categorizeElementName(elementName);
-          categoryCounts[category] = (categoryCounts[category] || 0) + 1;
           if (!categoryMap.has(category)) categoryMap.set(category, []);
           categoryMap.get(category).push(elementName);
         }
@@ -1021,7 +1002,6 @@ export default function useModelLoader(sceneData, props) {
           })
           .catch((e) => console.warn("[BIM] spatial tree build failed", e));
       }
-      console.log("Category Counts:", categoryCounts);
       // If a saved transform exists, apply it exactly as-saved.
       // Otherwise auto-orient and center the model in the scene.
       if (bimFile?.transform) {
@@ -1198,9 +1178,6 @@ export default function useModelLoader(sceneData, props) {
             const needsCompress = sizeBytes > COMPRESSION_THRESHOLD_BYTES;
             let finalGeo = geometry;
             if (needsCompress) {
-              console.info(
-                `[PLY] ${(sizeBytes / 1024 / 1024).toFixed(0)} MB > 700 MB — subsampling to ${(RETAIN_RATIO * 100).toFixed(0)}%`,
-              );
               finalGeo = subsampleGeometry(geometry, RETAIN_RATIO);
               geometry.dispose();
               setWasCompressed(true);
@@ -1390,10 +1367,6 @@ export default function useModelLoader(sceneData, props) {
       const newCenter = newBox.getCenter(new THREE.Vector3());
       bimModel.position.sub(newCenter);
       bimModel.updateMatrixWorld(true);
-      console.info(
-        `[Viewer] BIM rescaled ×${ratio.toFixed(4)} to match point cloud size ` +
-          `(BIM ${bimDim.toFixed(1)} → ${pcDim.toFixed(1)} units).`,
-      );
       // "Reset" should restore to this auto-scaled placement, not the
       // pre-rescale (often huge) transform captured at load time.
       initialTransformsRef.current.set(bimModel, {

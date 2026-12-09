@@ -85,6 +85,7 @@ export default function useCameraSystem(sceneData, modelData, props) {
   const camerasRef = useRef([]);
   const cameraMarkersRef = useRef([]);
   const cameraHelpersRef = useRef([]);
+  const remoteTextCacheRef = useRef(new Map());
   const originalPosRef = useRef([]);
   const selectedMarkerRef = useRef(null);
   const matrixAppliedRef = useRef(false);
@@ -814,18 +815,39 @@ export default function useCameraSystem(sceneData, modelData, props) {
     // Local uploads are Files; project files arrive as a remote { url } source
     // (read as text directly, never as a blob, so large images.txt files don't
     // hit Chrome's blob-storage quota).
-    const readText =
-      typeof cameraPositionsFile.text === "function"
-        ? cameraPositionsFile.text()
-        : fetch(cameraPositionsFile.url || cameraPositionsFile).then((res) => {
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-            return res.text();
-          });
-    readText
-      .then(parseImagesTxt)
-      .catch((err) =>
-        console.error("Failed to load camera positions file", err),
-      );
+    // This effect re-runs whenever the project assets reload or the matrix
+    // changes. Share an in-flight download per URL and remember failures so a
+    // missing file is requested once, not on every run. Successful texts are
+    // dropped from the cache (images.txt can be hundreds of MB).
+    let readText;
+    if (typeof cameraPositionsFile.text === "function") {
+      readText = cameraPositionsFile.text();
+    } else {
+      const url = cameraPositionsFile.url || cameraPositionsFile;
+      readText = remoteTextCacheRef.current.get(url);
+      if (!readText) {
+        readText = fetch(url).then((res) => {
+          if (!res.ok) {
+            const err = new Error(`HTTP ${res.status}`);
+            err.status = res.status;
+            throw err;
+          }
+          return res.text();
+        });
+        remoteTextCacheRef.current.set(url, readText);
+        const cache = remoteTextCacheRef.current;
+        readText.then(
+          () => cache.delete(url),
+          () => {},
+        );
+      }
+    }
+    readText.then(parseImagesTxt).catch((err) => {
+      // A 404 means the record points at a file that's no longer on the
+      // server: there are simply no cameras to show, so stay quiet.
+      if (err?.status === 404) return;
+      console.error("Failed to load camera positions file", err);
+    });
     return () => {
       cancelled = true;
     };

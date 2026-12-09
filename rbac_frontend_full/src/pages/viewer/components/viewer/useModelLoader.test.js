@@ -8,6 +8,7 @@ import useModelLoader, {
   getSafeIfcType,
   categorizeElementName,
   categorizeIfcType,
+  buildIfcSpatialTree,
 } from "./useModelLoader";
 
 jest.mock("three/examples/jsm/loaders/FBXLoader", () => ({ FBXLoader: jest.fn() }));
@@ -576,5 +577,72 @@ describe("useModelLoader – utilities", () => {
     act(() => result.current.toggleSegmentation());
     expect(result.current.isSegmented).toBe(false);
     expect(Array.from(col.array.slice(0, 3))).toEqual(original);
+  });
+});
+
+describe("buildIfcSpatialTree", () => {
+  // Mirrors web-ifc-three's layout: IFCManager -> .properties (PropertyManager,
+  // whose getSpatialStructure console.warns when properties are included)
+  // -> .currentProps (the provider that does the work, no warning).
+  const RAW = {
+    expressID: 1,
+    type: "IFCPROJECT",
+    Name: { value: "Tower" },
+    children: [
+      {
+        expressID: 2,
+        type: "IFCBUILDINGSTOREY",
+        Name: { value: "Level 1" },
+        Elevation: { value: 3 },
+        children: [{ expressID: 10, type: "IFCWALL", Name: { value: "W1" }, children: [] }],
+      },
+    ],
+  };
+
+  function makeModel() {
+    const provider = { getSpatialStructure: jest.fn().mockResolvedValue(RAW) };
+    const propertyManager = {
+      currentProps: provider,
+      updateCurrentProps: jest.fn(),
+      getSpatialStructure: jest.fn(async (id, withProps) => {
+        if (withProps) console.warn("Including properties in getSpatialStructure ...");
+        return provider.getSpatialStructure(id, withProps);
+      }),
+    };
+    const ifcManager = {
+      properties: propertyManager,
+      getSpatialStructure: (id, withProps) => propertyManager.getSpatialStructure(id, withProps),
+    };
+    const model = {
+      modelID: 0,
+      ifcManager,
+      userData: { ifcTypeById: new Map([[10, "IFCWALL"]]) },
+    };
+    return { model, provider, propertyManager };
+  }
+
+  test("reads properties without triggering web-ifc-three's warning", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    const { model, provider, propertyManager } = makeModel();
+    const tree = await buildIfcSpatialTree(model, new Set([10]));
+    expect(provider.getSpatialStructure).toHaveBeenCalledWith(0, true);
+    expect(propertyManager.updateCurrentProps).toHaveBeenCalled();
+    expect(propertyManager.getSpatialStructure).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+    // Properties still reach the tree (names / storey elevation).
+    const storey = tree.children[0];
+    expect(tree.name).toBe("Tower");
+    expect(storey.name).toBe("Level 1");
+    expect(storey.elevation).toBe(3);
+    expect(storey.elementLabels).toEqual(["IFCWALL #10"]);
+    warn.mockRestore();
+  });
+
+  test("falls back to the manager when the internals are missing", async () => {
+    const getSpatialStructure = jest.fn().mockResolvedValue(RAW);
+    const model = { modelID: 0, ifcManager: { getSpatialStructure }, userData: {} };
+    const tree = await buildIfcSpatialTree(model, new Set());
+    expect(getSpatialStructure).toHaveBeenCalledWith(0, true);
+    expect(tree.name).toBe("Tower");
   });
 });

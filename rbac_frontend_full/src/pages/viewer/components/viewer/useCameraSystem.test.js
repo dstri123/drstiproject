@@ -89,16 +89,40 @@ describe("useCameraSystem – images.txt parsing", () => {
     expect(cams(scene)[0].position.y).toBe(98);
   });
 
-  test("fetches remote sources and logs HTTP errors", async () => {
+  test("fetches remote sources and logs HTTP errors other than 404", async () => {
     global.fetch = jest.fn().mockResolvedValue({ ok: true, text: () => Promise.resolve(IMAGES_TXT) });
     const { scene } = setup({ cameraPositionsFile: { url: "http://h/images.txt" } });
     await waitFor(() => expect(cams(scene)).toHaveLength(2));
     expect(fetch).toHaveBeenCalledWith("http://h/images.txt");
 
     const err = jest.spyOn(console, "error").mockImplementation(() => {});
-    fetch.mockResolvedValue({ ok: false, status: 404 });
-    setup({ cameraPositionsFile: { url: "http://h/missing.txt" } });
+    fetch.mockResolvedValue({ ok: false, status: 500 });
+    setup({ cameraPositionsFile: { url: "http://h/broken.txt" } });
     await waitFor(() => expect(err).toHaveBeenCalledWith("Failed to load camera positions file", expect.any(Error)));
+    err.mockRestore();
+  });
+
+  test("a missing file (404) is quiet and is requested only once", async () => {
+    const err = jest.spyOn(console, "error").mockImplementation(() => {});
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 404 });
+    const { scene, hook, initialProps } = setup({ cameraPositionsFile: { url: "http://h/missing.txt" } });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    // A reload hands the hook a new source object for the same URL.
+    hook.rerender({ ...initialProps, cameraPositionsFile: { url: "http://h/missing.txt" } });
+    hook.rerender({ ...initialProps, cameraPositionsFile: { url: "http://h/missing.txt" } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(err).not.toHaveBeenCalled();
+    expect(cams(scene)).toHaveLength(0);
+    err.mockRestore();
+  });
+
+  test("a successful remote file is fetched again on reload (not kept in memory)", async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, text: () => Promise.resolve(IMAGES_TXT) });
+    const { scene, hook, initialProps } = setup({ cameraPositionsFile: { url: "http://h/images.txt" } });
+    await waitFor(() => expect(cams(scene)).toHaveLength(2));
+    hook.rerender({ ...initialProps, cameraPositionsFile: { url: "http://h/images.txt" } });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   });
 
   test("clearing the file removes all cameras", async () => {
