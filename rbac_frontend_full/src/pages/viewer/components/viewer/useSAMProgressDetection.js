@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { SEGMENTATION_URL } from "@/config";
 import * as THREE from "three";
 import { buildBimVoxels, cellKey } from "./useOverlap";
 import { segmentUrlOnce } from "./useConstructionSegmentation";
@@ -166,7 +167,7 @@ export default function useSAMProgressDetection(modelData, allCameras) {
           // A dead service fails every photo the same way — stop early.
           if (err instanceof TypeError && photosUsed === 0)
             throw new Error(
-              "Segmentation service not reachable at http://localhost:8001 — start segmentation_service.py.",
+              `Segmentation service not reachable at ${SEGMENTATION_URL} — start segmentation_service.py.`,
             );
           failures++;
           continue;

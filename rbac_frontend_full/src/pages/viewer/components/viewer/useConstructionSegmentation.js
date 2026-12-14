@@ -1,4 +1,5 @@
 useConstructionSegmentation.js;
+import { SEGMENTATION_URL } from "@/config";
 
 /**
  * useConstructionSegmentation.js
@@ -30,7 +31,7 @@ import { useState, useCallback, useRef } from "react";
 // ── Default config ────────────────────────────────────────────────────────────
 const DEFAULT_OPTIONS = {
   /** Base URL of segmentation_service.py */
-  serviceUrl: "http://localhost:8001",
+  serviceUrl: SEGMENTATION_URL,
 
   /** Request a blended overlay PNG from the backend */
   returnOverlay: true,
