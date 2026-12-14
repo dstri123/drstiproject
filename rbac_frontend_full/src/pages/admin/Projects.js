@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { API_BASE } from "@/config";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { AddButton, EditButton } from "@/components/ui/action-buttons";
@@ -127,7 +128,7 @@ export default function Projects() {
                   <div className="h-40 bg-gray-100 flex items-center justify-center overflow-hidden">
                     {project.image ? (
                       <img
-                        src={project.image.startsWith("http") ? project.image : `http://127.0.0.1:8000${project.image}`}
+                        src={project.image.startsWith("http") ? project.image : `${API_BASE}${project.image}`}
                         alt={project.project_name}
                         className="w-full h-full object-cover"
                         onError={(e) => {

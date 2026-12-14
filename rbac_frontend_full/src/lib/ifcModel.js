@@ -1,10 +1,11 @@
 import { IFCLoader } from "web-ifc-three/IFCLoader";
+import { API_BASE } from "@/config";
 
 // Shared model-fetching helpers for pages that load uploaded BIM / point cloud
 // files themselves (Analytics compare view, Dashboard 4D view). The Viewer
 // keeps its own loader in useModelLoader.js.
 
-export const MEDIA_BASE = "http://127.0.0.1:8000";
+export const MEDIA_BASE = API_BASE;
 
 // Build a full URL for a Django media file.
 // Django DRF FileField serialises to the upload_to-relative path

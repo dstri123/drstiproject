@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import { SEGMENTATION_URL } from "@/config";
 import * as THREE from "three";
 import {
   useConstructionSegmentation,
@@ -221,7 +222,7 @@ export default function CameraPreviewPanel({
     isLoading,
     result: hookResult,
   } = useConstructionSegmentation({
-    serviceUrl: "http://localhost:8001",
+    serviceUrl: SEGMENTATION_URL,
   });
 
   // ── Reset when camera changes ─────────────────────────────────────────

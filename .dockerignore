@@ -1,0 +1,4 @@
+# Root context is only used by the segmentation image — send just what it needs.
+*
+!requirements.txt
+!rbac_backend_full/segmentation_service.py

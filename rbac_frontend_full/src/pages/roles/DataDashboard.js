@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { API_BASE } from "@/config";
 import { Button } from "@/components/ui/button";
 import {
   Eye,
@@ -163,7 +164,7 @@ export default function DataDashboard() {
                         src={
                           project.image.startsWith("http")
                             ? project.image
-                            : `http://127.0.0.1:8000${project.image}`
+                            : `${API_BASE}${project.image}`
                         }
                         alt={project.project_name}
                         className="w-full h-full object-cover"

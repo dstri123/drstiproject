@@ -1,0 +1,12 @@
+.env
+drsti_env/
+venv/
+.venv/
+node_modules/
+media/
+**/__pycache__/
+*.pyc
+*.pth
+*.log
+*.bat
+rbac_backend_full/
