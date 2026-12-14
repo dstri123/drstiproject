@@ -13,9 +13,11 @@ try:
 except ImportError:
     pass
 
-SECRET_KEY = 'test'
-DEBUG = True
-ALLOWED_HOSTS = []
+# Overridable from the environment (Docker sets these in docker-compose.yml);
+# defaults keep a plain local `runserver` working unchanged.
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "test")
+DEBUG = os.environ.get("DJANGO_DEBUG", "true").lower() == "true"
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if h.strip()]
 
 # Allow large point-cloud data requests for Auto Align
 DATA_UPLOAD_MAX_MEMORY_SIZE = 100 * 1024 * 1024
@@ -61,11 +63,11 @@ MIDDLEWARE = [
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.mysql',
-        'NAME': 'distriapp',
-        'USER': 'root',
-        'PASSWORD': '2000',
-        'HOST': '127.0.0.1',
-        'PORT': '3306',
+        'NAME': os.environ.get('DB_NAME', 'distriapp'),
+        'USER': os.environ.get('DB_USER', 'root'),
+        'PASSWORD': os.environ.get('DB_PASSWORD', 'Drsti@2026'),
+        'HOST': os.environ.get('DB_HOST', '127.0.0.1'),
+        'PORT': os.environ.get('DB_PORT', '3306'),
     }
 }
 

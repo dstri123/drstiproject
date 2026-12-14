@@ -1,5 +1,61 @@
 # Dstri — Local Setup Guide
 
+## Quick start with Docker (recommended)
+
+The easiest way to run everything: no Python, Node or MySQL to install.
+
+1. Install **Docker Desktop**: https://www.docker.com/products/docker-desktop/ (and start it).
+
+**Windows, easiest:** double-click **`start.bat`** in the project folder. It starts Docker Desktop if needed,
+builds/starts the app and opens http://localhost:3000 in your browser. Double-click **`stop.bat`** to stop it.
+Run `start.bat` again after pulling new code: it rebuilds only what changed.
+
+**Or by hand (any OS):**
+
+2. In the project root (the folder containing `docker-compose.yml`):
+
+   ```bash
+   cp .env.example .env        # Windows CMD: copy .env.example .env
+   docker compose up --build
+   ```
+
+   The first build takes a while (it downloads PyTorch and builds the React app).
+
+3. Open:
+
+   | What         | URL                              |
+   | ------------ | -------------------------------- |
+   | App          | http://localhost:3000            |
+   | API          | http://localhost:8000/api/v1/    |
+   | API docs     | http://localhost:8000/api/docs/  |
+
+4. Create an admin user (in a second terminal):
+
+   ```bash
+   docker compose exec backend python manage.py createsuperuser
+   ```
+
+**Useful commands**
+
+```bash
+docker compose up -d --build         # run in the background
+docker compose logs -f backend       # follow backend logs
+docker compose down                  # stop (data is kept)
+docker compose down -v               # stop AND delete database + uploaded files
+docker compose --profile segmentation up --build   # also start the SAM segmentation service (port 8001)
+```
+
+**Notes**
+
+- Database data and uploaded files live in Docker volumes (`mysql_data`, `media_data`), so they survive restarts.
+- The Docker MySQL starts **empty**. It is exposed on host port `3307` (change `DB_HOST_PORT` in `.env`) so it won't clash with a local MySQL.
+- After changing `PUBLIC_API_URL` / `PUBLIC_SEGMENTATION_URL` in `.env`, rebuild the frontend: `docker compose up --build frontend`.
+- The segmentation service downloads the SAM checkpoint (~375 MB) and CLIP weights on first start.
+
+The rest of this guide covers running **without** Docker.
+
+---
+
 This app has **two parts**:
 
 | Part          | Folder               | Stack                                  | Runs on               |
@@ -116,12 +172,10 @@ npm start
 
 Frontend is now at **http://localhost:3000** and talks to the backend.
 
-> If your backend is **not** on `http://127.0.0.1:8000`, edit the API base URL in
-> `rbac_frontend_full/src/api/axios.js`:
->
-> ```js
-> baseURL: "http://127.0.0.1:8000/api/v1/",
-> ```
+> If your backend is **not** on `http://127.0.0.1:8000`, create
+> `rbac_frontend_full/.env` with `REACT_APP_API_URL=http://your-host:8000`
+> (and `REACT_APP_SEGMENTATION_URL` for the segmentation service), then restart
+> `npm start`. Defaults live in `rbac_frontend_full/src/config.js`.
 
 ---
 

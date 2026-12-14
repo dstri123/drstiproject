@@ -1,0 +1,82 @@
+# Dstri — full stack in Docker.
+#   cp .env.example .env      (then edit passwords if you like)
+#   docker compose up --build
+# Frontend: http://localhost:3000   API: http://localhost:8000   API docs: http://localhost:8000/api/docs/
+#
+# Optional segmentation service (SAM + CLIP, large download):
+#   docker compose --profile segmentation up --build
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-distriapp}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-change-me}
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mysql_data:/var/lib/mysql
+    ports:
+      - "${DB_HOST_PORT:-3307}:3306"   # 3307 on the host so it doesn't clash with a local MySQL
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  backend:
+    build: ./rbac_backend_full
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_NAME: ${DB_NAME:-distriapp}
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD:-change-me}
+      DB_HOST: db
+      DB_PORT: "3306"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-change-me-in-env}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-true}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
+      EMAIL_HOST: ${EMAIL_HOST:-smtp.gmail.com}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+    volumes:
+      - media_data:/app/media
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./rbac_frontend_full
+      args:
+        REACT_APP_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
+        REACT_APP_SEGMENTATION_URL: ${PUBLIC_SEGMENTATION_URL:-http://localhost:8001}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+  segmentation:
+    profiles: ["segmentation"]
+    build:
+      context: .
+      dockerfile: docker/segmentation.Dockerfile
+    restart: unless-stopped
+    environment:
+      SAM_CHECKPOINT_PATH: /models/sam_vit_b_01ec64.pth   # auto-downloaded (~375 MB) on first start
+    volumes:
+      - sam_models:/models
+      - model_cache:/root/.cache                          # CLIP weights
+    ports:
+      - "8001:8001"
+
+volumes:
+  mysql_data:
+  media_data:
+  sam_models:
+  model_cache:

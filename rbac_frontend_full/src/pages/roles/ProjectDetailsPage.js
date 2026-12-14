@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { API_BASE } from "@/config";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -577,7 +578,7 @@ export default function ProjectDetailsPage() {
                       src={
                         projectData.image.startsWith("http")
                           ? projectData.image
-                          : `http://127.0.0.1:8000${projectData.image}`
+                          : `${API_BASE}${projectData.image}`
                       }
                       alt={projectName}
                       className="w-full h-full object-cover"
