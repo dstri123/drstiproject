@@ -47,9 +47,6 @@ function renderPage(state = { projectId: 5, projectName: "Tower" }) {
 }
 
 const zipInput = () => document.querySelector('input[accept=".zip"]');
-const cameraInput = () => document.querySelector('input[accept=".txt"]');
-const matrixInput = () => document.querySelector('input[accept=".json"]');
-const section = (title) => screen.getByText(title).parentElement.parentElement;
 const file = (name) => new File(["x"], name);
 
 beforeEach(() => {
@@ -72,7 +69,7 @@ test("without a project id: nothing is fetched and uploads are refused", async (
   expect(API.post).not.toHaveBeenCalled();
 });
 
-test("groups images into batches, newest first, and loads that batch's camera/matrix files", async () => {
+test("groups images into batches, newest first, ", async () => {
   mockGets();
   renderPage();
   expect(screen.getByRole("heading", { name: "Upload Images - Tower" })).toBeInTheDocument();
@@ -86,17 +83,11 @@ test("groups images into batches, newest first, and loads that batch's camera/ma
   const names = screen.getAllByRole("img").map((i) => i.getAttribute("alt"));
   expect(names).toEqual(["b.jpg", "c.jpg"]); // sorted by original name
 
-  await waitFor(() =>
-    expect(API.get).toHaveBeenCalledWith("projects/5/camera/", { params: { batch_name: "new" } }),
-  );
-  expect(API.get).toHaveBeenCalledWith("projects/5/matrix/", { params: { batch_name: "new" } });
-  expect(await screen.findByText("latest.txt")).toBeInTheDocument();
-  expect(screen.getByText("old.txt")).toBeInTheDocument();
-  // no is_latest matrix -> the first one is shown as latest
-  expect(screen.getByText("m.json")).toBeInTheDocument();
+  // camera / matrix files now live on the project page, not here
+  expect(API.get).not.toHaveBeenCalledWith("projects/5/camera/", expect.anything());
 });
 
-test("selecting another folder reloads its camera/matrix files; unnamed rows fall back to the URL", async () => {
+test("selecting another folder shows its images; unnamed rows fall back to the URL", async () => {
   mockGets();
   renderPage();
   await screen.findByText("Uploaded Folders (3)");
@@ -104,9 +95,6 @@ test("selecting another folder reloads its camera/matrix files; unnamed rows fal
   expect(screen.queryByText("✓ MOST RECENT")).not.toBeInTheDocument();
   expect(screen.getByRole("img", { name: "z.jpg" })).toBeInTheDocument();
   expect(screen.getByText("Uploaded: —")).toBeInTheDocument();
-  await waitFor(() =>
-    expect(API.get).toHaveBeenCalledWith("projects/5/camera/", { params: { batch_name: "default" } }),
-  );
 });
 
 test("ZIP upload posts the archive with date and folder name, then selects the new batch", async () => {
@@ -162,115 +150,6 @@ test.each([
   await waitFor(() => expect(mockToast.error).toHaveBeenCalledWith(message));
   expect(screen.queryByText("ZIP uploaded and saved to the database")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Extract & Upload" })).toBeEnabled();
-});
-
-describe("camera and matrix files", () => {
-  test("camera upload requires a file", async () => {
-    mockGets();
-    renderPage();
-    await screen.findByText("latest.txt");
-    await userEvent.click(screen.getByRole("button", { name: "Upload Camera File" }));
-    expect(mockToast.error).toHaveBeenCalledWith("Please choose a .txt camera file.");
-    expect(API.post).not.toHaveBeenCalled();
-  });
-
-  test("camera upload posts batch/date/is_latest and demotes the old latest", async () => {
-    mockGets();
-    API.post.mockResolvedValue({ data: { id: 32, file: "http://s/media/cam/fresh.txt", date: "2026-03-01", is_latest: true } });
-    renderPage();
-    await screen.findByText("latest.txt");
-    await userEvent.upload(cameraInput(), file("images.txt"));
-    await userEvent.click(screen.getByRole("button", { name: "Upload Camera File" }));
-    const [url, body] = API.post.mock.calls[0];
-    expect(url).toBe("projects/5/camera/");
-    expect(body.get("batch_name")).toBe("new");
-    expect(body.get("is_latest")).toBe("true");
-    expect(body.get("date")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-    await waitFor(() => expect(mockToast.success).toHaveBeenCalledWith("Camera file uploaded successfully!"));
-    expect(screen.getByText("fresh.txt")).toBeInTheDocument();
-    expect(API.post).toHaveBeenCalledTimes(1); // nothing else staged
-  });
-
-  test("camera upload also sends a staged ZIP and matrix file into the same batch", async () => {
-    mockGets();
-    API.post.mockImplementation((url) =>
-      Promise.resolve({ data: url.endsWith("/camera/") ? { id: 50, file: "c.txt", is_latest: true } : { id: 51, file: "m2.json", is_latest: true } }),
-    );
-    renderPage();
-    await screen.findByText("latest.txt");
-    await userEvent.upload(zipInput(), file("extra.zip"));
-    await userEvent.upload(matrixInput(), file("m2.json"));
-    await userEvent.upload(cameraInput(), file("images.txt"));
-    await userEvent.click(screen.getByRole("button", { name: "Upload Camera File" }));
-    await waitFor(() => expect(API.post).toHaveBeenCalledTimes(3));
-    const urls = API.post.mock.calls.map((c) => c[0]);
-    expect(urls).toEqual(["projects/5/camera/", "projects/5/images/", "projects/5/matrix/"]);
-    expect(API.post.mock.calls[1][1].get("batch_name")).toBe("new");
-    expect(API.post.mock.calls[2][1].get("batch_name")).toBe("new");
-  });
-
-  test("camera upload failure shows the field error", async () => {
-    mockGets();
-    API.post.mockRejectedValue({ response: { data: { file: ["Only .txt allowed"] } } });
-    renderPage();
-    await screen.findByText("latest.txt");
-    await userEvent.upload(cameraInput(), file("images.txt"));
-    await userEvent.click(screen.getByRole("button", { name: "Upload Camera File" }));
-    await waitFor(() => expect(mockToast.error).toHaveBeenCalledWith("Only .txt allowed"));
-  });
-
-  test("matrix upload: required file, not-latest flag, success and failure", async () => {
-    mockGets();
-    renderPage();
-    await screen.findByText("m.json");
-    await userEvent.click(screen.getByRole("button", { name: "Upload Matrix File" }));
-    expect(mockToast.error).toHaveBeenCalledWith("Please choose a .json matrix file.");
-
-    const matrix = section("Matrix File (.json)");
-    await userEvent.click(within(matrix).getByRole("checkbox", { name: "Latest" }));
-    await userEvent.upload(matrixInput(), file("m2.json"));
-    API.post.mockResolvedValueOnce({ data: { id: 41, file: "http://s/media/mat/m2.json", is_latest: false, date: "2026-03-01" } });
-    await userEvent.click(screen.getByRole("button", { name: "Upload Matrix File" }));
-    expect(API.post.mock.calls[0][0]).toBe("projects/5/matrix/");
-    expect(API.post.mock.calls[0][1].get("is_latest")).toBe("false");
-    await waitFor(() => expect(mockToast.success).toHaveBeenCalledWith("Matrix file uploaded successfully!"));
-    expect(screen.getByText("m2.json")).toBeInTheDocument();
-
-    await userEvent.upload(matrixInput(), file("m3.json"));
-    API.post.mockRejectedValueOnce({});
-    await userEvent.click(screen.getByRole("button", { name: "Upload Matrix File" }));
-    await waitFor(() => expect(mockToast.error).toHaveBeenCalledWith("Failed to upload matrix file"));
-  });
-
-  test("deleting the latest camera and matrix files", async () => {
-    mockGets();
-    API.delete.mockResolvedValue({});
-    renderPage();
-    await screen.findByText("latest.txt");
-    await userEvent.click(within(section("Camera File (.txt)")).getByRole("button", { name: /delete/i }));
-    expect(API.delete).toHaveBeenCalledWith("camera/31/delete/");
-    await waitFor(() => expect(mockToast.success).toHaveBeenCalledWith("Camera file deleted."));
-
-    await userEvent.click(within(section("Matrix File (.json)")).getByRole("button", { name: /delete/i }));
-    expect(API.delete).toHaveBeenCalledWith("matrix/40/delete/");
-    await waitFor(() => expect(mockToast.success).toHaveBeenCalledWith("Matrix file deleted."));
-  });
-
-  test("delete: cancel does nothing, failure shows the server error", async () => {
-    mockGets();
-    renderPage();
-    await screen.findByText("latest.txt");
-    window.confirm.mockReturnValueOnce(false);
-    await userEvent.click(within(section("Camera File (.txt)")).getByRole("button", { name: /delete/i }));
-    expect(API.delete).not.toHaveBeenCalled();
-
-    API.delete.mockRejectedValue({ response: { data: { error: "Camera file not found" } } });
-    await userEvent.click(within(section("Camera File (.txt)")).getByRole("button", { name: /delete/i }));
-    await waitFor(() => expect(mockToast.error).toHaveBeenCalledWith("Camera file not found"));
-    API.delete.mockRejectedValue({});
-    await userEvent.click(within(section("Matrix File (.json)")).getByRole("button", { name: /delete/i }));
-    await waitFor(() => expect(mockToast.error).toHaveBeenCalledWith("Failed to delete matrix file."));
-  });
 });
 
 describe("deleting an image folder", () => {
