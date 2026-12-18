@@ -531,6 +531,29 @@ class GaussianFileTests(ProjectsTestBase):
         self.assertFalse(media_exists(obj.file.name))
         self.assertEqual(self.client.delete(url).status_code, 404)
 
+    def test_update_date_and_replace_file(self):
+        obj = GaussianFile.objects.create(project=self.project, kind="cameras", date=D1, file=txt())
+        old_name = obj.file.name
+        url = f"/api/v1/gaussian-files/{obj.id}/update/"
+        self.login(self.dc)
+        self.assertEqual(self.client.put(url, {"date": "2026-03-01"}, format="multipart").status_code, 403)
+        self.assign(self.dc)
+        r = self.client.put(url, {"date": "2026-03-01"}, format="multipart")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data["date"], r.data["kind"]), ("2026-03-01", "cameras"))
+        r = self.client.put(url, {"file": SimpleUploadedFile("cams2.txt", b"x")}, format="multipart")
+        self.assertEqual(r.status_code, 200, r.data)
+        obj.refresh_from_db()
+        self.assertEqual(obj.original_name, "cams2.txt")
+        self.assertFalse(media_exists(old_name))
+        # the stored kind still decides the allowed extension; kind can't change
+        r = self.client.put(url, {"file": SimpleUploadedFile("s.ply", b"x")}, format="multipart")
+        self.assertEqual(str(r.data["file"][0]), "cameras must be a .txt file.")
+        r = self.client.put(url, {"kind": "trained_ply"}, format="multipart")
+        obj.refresh_from_db()
+        self.assertEqual(obj.kind, "cameras")
+        self.assertEqual(self.client.put("/api/v1/gaussian-files/999999/update/", {}, format="multipart").status_code, 404)
+
 
 # ── Project schedule ─────────────────────────────────────────────────────────
 class ProjectScheduleTests(ProjectsTestBase):
