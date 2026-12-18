@@ -6,6 +6,123 @@ import {
   getSafeIfcType,
 } from "./useModelLoader";
 
+// An IFC model is loaded as ONE merged mesh, so the clicked mesh's own
+// name/transform belong to the whole model (empty name, identity rotation).
+// The per-element values live in the IFC data: the Name attribute and the
+// IfcLocalPlacement chain. These helpers read them.
+
+// web-ifc converts IFC's Z-up space to three.js Y-up: (x, y, z) -> (x, z, -y).
+const IFC_TO_THREE = new THREE.Matrix4().set(
+  1, 0, 0, 0,
+  0, 0, 1, 0,
+  0, -1, 0, 0,
+  0, 0, 0, 1,
+);
+const THREE_TO_IFC = IFC_TO_THREE.clone().invert();
+
+const ifcValue = (v) => (v && typeof v === "object" && "value" in v ? v.value : v);
+
+// Resolves an IFC reference ({type: 5, value: id}) or an already-expanded
+// entity to the entity itself.
+async function resolveIfcRef(mgr, modelID, ref) {
+  if (!ref) return null;
+  if (ref.expressID != null) return ref;
+  const id = ifcValue(ref);
+  if (typeof id !== "number") return null;
+  try {
+    return await mgr.getItemProperties(modelID, id, false);
+  } catch {
+    return null;
+  }
+}
+
+async function readIfcVector(mgr, modelID, ref, key) {
+  const entity = await resolveIfcRef(mgr, modelID, ref);
+  const list = entity?.[key];
+  if (!Array.isArray(list)) return null;
+  const nums = list.map((n) => Number(ifcValue(n)));
+  return nums.every(Number.isFinite) ? nums : null;
+}
+
+// Rotation-only matrix of one IfcAxis2Placement3D (in IFC Z-up space).
+async function axisPlacementRotation(mgr, modelID, placementRef) {
+  const m = new THREE.Matrix4();
+  const placement = await resolveIfcRef(mgr, modelID, placementRef);
+  if (!placement) return m;
+  const axis = await readIfcVector(mgr, modelID, placement.Axis, "DirectionRatios");
+  const ref = await readIfcVector(mgr, modelID, placement.RefDirection, "DirectionRatios");
+  const z = axis
+    ? new THREE.Vector3(axis[0] ?? 0, axis[1] ?? 0, axis[2] ?? 0)
+    : new THREE.Vector3(0, 0, 1);
+  if (z.lengthSq() < 1e-12) z.set(0, 0, 1);
+  z.normalize();
+  const x = ref
+    ? new THREE.Vector3(ref[0] ?? 1, ref[1] ?? 0, ref[2] ?? 0)
+    : new THREE.Vector3(1, 0, 0);
+  x.addScaledVector(z, -x.dot(z));
+  if (x.lengthSq() < 1e-12) {
+    x.set(1, 0, 0).addScaledVector(z, -z.x);
+    if (x.lengthSq() < 1e-12) x.set(0, 1, 0).addScaledVector(z, -z.y);
+  }
+  x.normalize();
+  const y = new THREE.Vector3().crossVectors(z, x);
+  return m.makeBasis(x, y, z);
+}
+
+// Reads an IFC element's Name and its world rotation (from the full
+// IfcLocalPlacement chain), expressed in the model's three.js space.
+export async function readIfcElementInfo(bimModel, expressID) {
+  const mgr = bimModel?.ifcManager;
+  const modelID = bimModel?.modelID;
+  if (!mgr || modelID == null || expressID == null) return null;
+  let props;
+  try {
+    props = await mgr.getItemProperties(modelID, expressID, false);
+  } catch {
+    return null;
+  }
+  if (!props) return null;
+
+  const name = ifcValue(props.Name) || ifcValue(props.LongName) || null;
+
+  // Walk ObjectPlacement -> PlacementRelTo -> ... collecting rotations.
+  const chain = [];
+  let placement = await resolveIfcRef(mgr, modelID, props.ObjectPlacement);
+  const seen = new Set();
+  while (placement && !seen.has(placement.expressID) && chain.length < 64) {
+    seen.add(placement.expressID);
+    chain.push(
+      await axisPlacementRotation(mgr, modelID, placement.RelativePlacement),
+    );
+    placement = await resolveIfcRef(mgr, modelID, placement.PlacementRelTo);
+  }
+  let rotation = null;
+  if (chain.length) {
+    const ifcRot = new THREE.Matrix4();
+    // parent rotations apply first: R = R_root * ... * R_element
+    for (let i = chain.length - 1; i >= 0; i--) ifcRot.multiply(chain[i]);
+    rotation = IFC_TO_THREE.clone().multiply(ifcRot).multiply(THREE_TO_IFC);
+  }
+  return { name, rotation };
+}
+
+// World-space centre of one IFC element's vertices inside the merged mesh.
+function elementWorldCenter(mesh, expressID) {
+  const ids = mesh?.geometry?.attributes?.expressID?.array;
+  const position = mesh?.geometry?.attributes?.position;
+  if (!ids || !position) return null;
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  let found = false;
+  for (let i = 0; i < position.count; i++) {
+    if (ids[i] !== expressID) continue;
+    box.expandByPoint(v.fromBufferAttribute(position, i));
+    found = true;
+  }
+  if (!found) return null;
+  return box.getCenter(new THREE.Vector3()).applyMatrix4(mesh.matrixWorld);
+}
+
 // Builds a highlight mesh containing only the triangles of one IFC element,
 // using the geometry's per-vertex expressID attribute. Shares the source
 // position/normal buffers and is parented to the source mesh so it follows
@@ -50,6 +167,8 @@ export default function usePicking(sceneData, modelData, props) {
 
   const raycaster = useRef(new THREE.Raycaster());
   const mouse = useRef(new THREE.Vector2());
+  // Ignores async IFC lookups from a selection that has since changed.
+  const selectionTokenRef = useRef(0);
   const spritesRef = useRef([]);
 
   const [bimPoints, setBimPoints] = useState([]);
@@ -305,13 +424,21 @@ export default function usePicking(sceneData, modelData, props) {
           ? `${elementType || "IFC"} #${expressID}`
           : selectedMesh.name || "Unnamed";
 
-      onElementSelect?.({
-        name: selectedMesh.name || "Unnamed",
+      // For an IFC element, report the element's own centre instead of the
+      // merged model mesh's origin.
+      const elementCenter =
+        expressID != null ? elementWorldCenter(selectedMesh, expressID) : null;
+
+      const baseInfo = {
+        name:
+          selectedMesh.name ||
+          (expressID != null ? elementLabel : null) ||
+          "Unnamed",
         type: elementType,
         expressID,
         category,
         elementLabel,
-        position: worldPos.toArray(),
+        position: (elementCenter || worldPos).toArray(),
         rotation: [worldEuler.x, worldEuler.y, worldEuler.z],
         scale: worldScale.toArray(),
         visible: selectedMesh.visible,
@@ -319,7 +446,30 @@ export default function usePicking(sceneData, modelData, props) {
           expressOverlapCount != null
             ? expressOverlapCount
             : meshOverlapCount ?? 0,
-      });
+      };
+      const token = ++selectionTokenRef.current;
+      onElementSelect?.(baseInfo);
+
+      // Then fill in the IFC Name and the element's real rotation, which
+      // have to be read asynchronously from the IFC data.
+      if (expressID != null) {
+        readIfcElementInfo(bimModel, expressID).then((info) => {
+          if (!info || token !== selectionTokenRef.current) return;
+          const next = { ...baseInfo };
+          if (info.name) next.name = String(info.name);
+          if (info.rotation) {
+            const q = new THREE.Quaternion().setFromRotationMatrix(
+              info.rotation,
+            );
+            const e = new THREE.Euler().setFromQuaternion(
+              worldQuat.clone().multiply(q),
+              "XYZ",
+            );
+            next.rotation = [e.x, e.y, e.z];
+          }
+          onElementSelect?.(next);
+        });
+      }
     };
 
     const handleClick = (e) => {
