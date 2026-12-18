@@ -14,9 +14,6 @@ import {
   CheckCircle2,
   Image as ImageIcon,
   FolderOpen,
-  Camera,
-  FileJson,
-  Star,
 } from "lucide-react";
 import Topbar from "../../layouts/Topbar";
 import { useToast } from "../../components/ToastContainer";
@@ -26,7 +23,7 @@ export default function PhotoUpload() {
   const location = useLocation();
   const projectName = location.state?.projectName || null;
   // NOTE: assumes the page that navigates here passes projectId in location.state.
-  // Camera/Matrix/Images endpoints are keyed by the numeric Project id, not the slug.
+  // The images endpoint is keyed by the numeric Project id, not the slug.
   const projectId = location.state?.projectId || null;
   const { error, success } = useToast();
   const navigate = useNavigate();
@@ -46,25 +43,7 @@ export default function PhotoUpload() {
     new Date().toISOString().split("T")[0],
   );
 
-  // --- Camera / Matrix file state ---
-  const [cameraFiles, setCameraFiles] = useState([]);
-  const [matrixFiles, setMatrixFiles] = useState([]);
-  const [cameraFileToUpload, setCameraFileToUpload] = useState(null);
-  const [matrixFileToUpload, setMatrixFileToUpload] = useState(null);
-  const [cameraDate, setCameraDate] = useState(
-    new Date().toISOString().split("T")[0],
-  );
-  const [matrixDate, setMatrixDate] = useState(
-    new Date().toISOString().split("T")[0],
-  );
-  const [cameraDeleteLoading, setCameraDeleteLoading] = useState(false);
-  const [matrixDeleteLoading, setMatrixDeleteLoading] = useState(false);
   const [folderDeleteLoading, setFolderDeleteLoading] = useState(false);
-  const [cameraIsLatest, setCameraIsLatest] = useState(true);
-  const [matrixIsLatest, setMatrixIsLatest] = useState(true);
-  const [uploadingCamera, setUploadingCamera] = useState(false);
-  const [uploadingMatrix, setUploadingMatrix] = useState(false);
-
   const zipRef = useRef(null);
 
   const fetchImageFolders = async (preferredName) => {
@@ -120,24 +99,6 @@ export default function PhotoUpload() {
     }
   };
 
-  const refreshCameraAndMatrixFiles = async () => {
-    if (!projectId || !selectedFolder) return;
-    try {
-      const [camRes, matRes] = await Promise.all([
-        API.get(`projects/${projectId}/camera/`, {
-          params: { batch_name: selectedFolder.name },
-        }),
-        API.get(`projects/${projectId}/matrix/`, {
-          params: { batch_name: selectedFolder.name },
-        }),
-      ]);
-      setCameraFiles(Array.isArray(camRes.data) ? camRes.data : []);
-      setMatrixFiles(Array.isArray(matRes.data) ? matRes.data : []);
-    } catch (err) {
-      console.error("Failed to load camera/matrix files:", err);
-    }
-  };
-
   useEffect(() => {
     fetchImageFolders();
   }, [projectId]);
@@ -145,41 +106,6 @@ export default function PhotoUpload() {
   const selectedFolder = folders.find(
     (folder) => folder.name === selectedFolderName,
   );
-
-  const latestCameraFile =
-    cameraFiles.find((file) => file.is_latest) || cameraFiles[0] || null;
-  const latestMatrixFile =
-    matrixFiles.find((file) => file.is_latest) || matrixFiles[0] || null;
-
-  const deleteCameraFile = async (fileId) => {
-    if (!fileId || !projectId) return;
-    if (!window.confirm("Delete this camera file?")) return;
-    setCameraDeleteLoading(true);
-    try {
-      await API.delete(`camera/${fileId}/delete/`);
-      success("Camera file deleted.");
-      await refreshCameraAndMatrixFiles();
-    } catch (err) {
-      error(err.response?.data?.error || "Failed to delete camera file.");
-    } finally {
-      setCameraDeleteLoading(false);
-    }
-  };
-
-  const deleteMatrixFile = async (fileId) => {
-    if (!fileId || !projectId) return;
-    if (!window.confirm("Delete this matrix file?")) return;
-    setMatrixDeleteLoading(true);
-    try {
-      await API.delete(`matrix/${fileId}/delete/`);
-      success("Matrix file deleted.");
-      await refreshCameraAndMatrixFiles();
-    } catch (err) {
-      error(err.response?.data?.error || "Failed to delete matrix file.");
-    } finally {
-      setMatrixDeleteLoading(false);
-    }
-  };
 
   const deleteImageFolder = async () => {
     if (!selectedFolder || !projectId) return;
@@ -193,25 +119,12 @@ export default function PhotoUpload() {
       success("Image folder deleted.");
       setSelectedFolderName(null);
       await fetchImageFolders();
-      setCameraFiles([]);
-      setMatrixFiles([]);
     } catch (err) {
       error(err.response?.data?.error || "Failed to delete image folder.");
     } finally {
       setFolderDeleteLoading(false);
     }
   };
-
-  // --- Fetch camera/matrix file history whenever the selected folder changes ---
-  useEffect(() => {
-    if (!projectId || !selectedFolder) {
-      setCameraFiles([]);
-      setMatrixFiles([]);
-      return;
-    }
-
-    refreshCameraAndMatrixFiles();
-  }, [projectId, selectedFolder?.name]);
 
   const selectFolder = (folderName) => {
     setSelectedFolderName(folderName);
@@ -286,98 +199,6 @@ export default function PhotoUpload() {
     } finally {
       setUploading(false);
     }
-  };
-
-  // --- Camera / Matrix upload handlers ---
-
-  // Core matrix upload, shared by the standalone button and the camera cascade below.
-  const uploadMatrixFile = async () => {
-    if (!matrixFileToUpload) return true;
-    if (!projectId || !selectedFolder) {
-      error("No project or folder selected.");
-      return false;
-    }
-
-    setUploadingMatrix(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", matrixFileToUpload);
-      formData.append("batch_name", selectedFolder.name);
-      formData.append("date", matrixDate);
-      formData.append("is_latest", matrixIsLatest);
-
-      const res = await API.post(`projects/${projectId}/matrix/`, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-
-      setMatrixFiles((prev) => {
-        const updated = matrixIsLatest
-          ? prev.map((f) => ({ ...f, is_latest: false }))
-          : prev;
-        return [res.data, ...updated];
-      });
-      setMatrixFileToUpload(null);
-      success("Matrix file uploaded successfully!");
-      return true;
-    } catch (err) {
-      error(err.response?.data?.file?.[0] || "Failed to upload matrix file");
-      return false;
-    } finally {
-      setUploadingMatrix(false);
-    }
-  };
-
-  const handleUploadCameraFile = async () => {
-    if (!cameraFileToUpload) {
-      error("Please choose a .txt camera file.");
-      return;
-    }
-    if (!projectId || !selectedFolder) {
-      error("No project or folder selected.");
-      return;
-    }
-
-    setUploadingCamera(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", cameraFileToUpload);
-      formData.append("batch_name", selectedFolder.name);
-      formData.append("date", cameraDate);
-      formData.append("is_latest", cameraIsLatest);
-
-      const res = await API.post(`projects/${projectId}/camera/`, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-
-      setCameraFiles((prev) => {
-        const updated = cameraIsLatest
-          ? prev.map((f) => ({ ...f, is_latest: false }))
-          : prev;
-        return [res.data, ...updated];
-      });
-      setCameraFileToUpload(null);
-
-      // Bring along whatever's still staged for this batch.
-      await uploadZip(selectedFolder.name);
-      await uploadMatrixFile();
-      success("Camera file uploaded successfully!");
-    } catch (err) {
-      error(err.response?.data?.file?.[0] || "Failed to upload camera file");
-    } finally {
-      setUploadingCamera(false);
-    }
-  };
-
-  const handleUploadMatrixFile = async () => {
-    if (!matrixFileToUpload) {
-      error("Please choose a .json matrix file.");
-      return;
-    }
-    if (!projectId || !selectedFolder) {
-      error("No project or folder selected.");
-      return;
-    }
-    await uploadMatrixFile();
   };
 
   const previewName =
@@ -535,221 +356,6 @@ export default function PhotoUpload() {
               )}
             </CardContent>
           </Card>
-
-          {/* Camera File / Matrix File Section */}
-          {selectedFolder && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Camera File */}
-              <div className="border border-gray-200 rounded-lg p-4 space-y-3 bg-white">
-                <div className="flex items-center gap-2">
-                  <Camera className="w-4 h-4 text-gray-600" />
-                  <h4 className="text-sm font-semibold text-black">
-                    Camera File (.txt)
-                  </h4>
-                </div>
-
-                <div className="space-y-2">
-                  <input
-                    type="file"
-                    accept=".txt"
-                    onChange={(e) =>
-                      setCameraFileToUpload(e.target.files?.[0] || null)
-                    }
-                    className="block w-full text-xs text-gray-600"
-                  />
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="date"
-                      value={cameraDate}
-                      onChange={(e) => setCameraDate(e.target.value)}
-                      className="flex-1 px-2 py-1 text-xs border border-gray-300 rounded"
-                    />
-                    <label className="flex items-center gap-1 text-xs text-black whitespace-nowrap">
-                      <input
-                        type="checkbox"
-                        checked={cameraIsLatest}
-                        onChange={(e) =>
-                          setCameraIsLatest(e.target.checked)
-                        }
-                      />
-                      Latest
-                    </label>
-                  </div>
-                  <UploadButton
-                    size="sm"
-                    onClick={handleUploadCameraFile}
-                    loading={uploadingCamera}
-                    className="w-full"
-                  >
-                    {uploadingCamera
-                      ? "Uploading..."
-                      : "Upload Camera File"}
-                  </UploadButton>
-                </div>
-
-                {cameraFiles.length > 0 && (
-                  <div className="border-t border-gray-200 pt-2 space-y-2 max-h-40 overflow-y-auto">
-                    {latestCameraFile && (
-                      <div className="flex items-center justify-between text-xs">
-                        <div className="flex-1 min-w-0">
-                          <a
-                            href={latestCameraFile.file}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-gray-700 truncate hover:underline"
-                            title={latestCameraFile.file}
-                          >
-                            {latestCameraFile.file.split("/").pop()}
-                          </a>
-                          <p className="text-[10px] text-gray-500 mt-1">
-                            Latest uploaded file
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 ml-2 whitespace-nowrap">
-                          <span className="text-gray-500">
-                            {latestCameraFile.date}
-                          </span>
-                          <Star className="w-3 h-3 text-green-600 fill-green-600" />
-                          <DeleteButton
-                            onClick={() =>
-                              deleteCameraFile(latestCameraFile.id)
-                            }
-                            disabled={cameraDeleteLoading}
-                          />
-                        </div>
-                      </div>
-                    )}
-                    {cameraFiles
-                      .filter((f) => f.id !== latestCameraFile?.id)
-                      .map((f) => (
-                        <div
-                          key={f.id}
-                          className="flex items-center justify-between text-xs"
-                        >
-                          <a
-                            href={f.file}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-gray-700 truncate hover:underline"
-                            title={f.file}
-                          >
-                            {f.file.split("/").pop()}
-                          </a>
-                          <div className="flex items-center gap-1 whitespace-nowrap ml-2">
-                            <span className="text-gray-500">{f.date}</span>
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Matrix File */}
-              <div className="border border-gray-200 rounded-lg p-4 space-y-3 bg-white">
-                <div className="flex items-center gap-2">
-                  <FileJson className="w-4 h-4 text-gray-600" />
-                  <h4 className="text-sm font-semibold text-black">
-                    Matrix File (.json)
-                  </h4>
-                </div>
-
-                <div className="space-y-2">
-                  <input
-                    type="file"
-                    accept=".json"
-                    onChange={(e) =>
-                      setMatrixFileToUpload(e.target.files?.[0] || null)
-                    }
-                    className="block w-full text-xs text-gray-600"
-                  />
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="date"
-                      value={matrixDate}
-                      onChange={(e) => setMatrixDate(e.target.value)}
-                      className="flex-1 px-2 py-1 text-xs border border-gray-300 rounded"
-                    />
-                    <label className="flex items-center gap-1 text-xs text-black whitespace-nowrap">
-                      <input
-                        type="checkbox"
-                        checked={matrixIsLatest}
-                        onChange={(e) =>
-                          setMatrixIsLatest(e.target.checked)
-                        }
-                      />
-                      Latest
-                    </label>
-                  </div>
-                  <UploadButton
-                    size="sm"
-                    onClick={handleUploadMatrixFile}
-                    loading={uploadingMatrix}
-                    className="w-full"
-                  >
-                    {uploadingMatrix
-                      ? "Uploading..."
-                      : "Upload Matrix File"}
-                  </UploadButton>
-                </div>
-
-                {matrixFiles.length > 0 && (
-                  <div className="border-t border-gray-200 pt-2 space-y-2 max-h-40 overflow-y-auto">
-                    {latestMatrixFile && (
-                      <div className="flex items-center justify-between text-xs">
-                        <div className="flex-1 min-w-0">
-                          <a
-                            href={latestMatrixFile.file}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-gray-700 truncate hover:underline"
-                            title={latestMatrixFile.file}
-                          >
-                            {latestMatrixFile.file.split("/").pop()}
-                          </a>
-                          <p className="text-[10px] text-gray-500 mt-1">
-                            Latest uploaded file
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 ml-2 whitespace-nowrap">
-                          <span className="text-gray-500">
-                            {latestMatrixFile.date}
-                          </span>
-                          <Star className="w-3 h-3 text-green-600 fill-green-600" />
-                          <DeleteButton
-                            onClick={() =>
-                              deleteMatrixFile(latestMatrixFile.id)
-                            }
-                            disabled={matrixDeleteLoading}
-                          />
-                        </div>
-                      </div>
-                    )}
-                    {matrixFiles
-                      .filter((f) => f.id !== latestMatrixFile?.id)
-                      .map((f) => (
-                        <div
-                          key={f.id}
-                          className="flex items-center justify-between text-xs"
-                        >
-                          <a
-                            href={f.file}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-gray-700 truncate hover:underline"
-                            title={f.file}
-                          >
-                            {f.file.split("/").pop()}
-                          </a>
-                          <div className="flex items-center gap-1 whitespace-nowrap ml-2">
-                            <span className="text-gray-500">{f.date}</span>
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
 
           {/* Folders List */}
           {folders.length > 0 && (

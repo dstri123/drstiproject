@@ -1058,6 +1058,27 @@ class GaussianFileView(APIView):
         return Response(serializer.errors, status=400)
 
 
+class GaussianFileUpdateView(APIView):
+    """PUT (multipart): change a Gaussian file's date and/or replace its file."""
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def put(self, request, pk):
+        obj = get_object_or_404(GaussianFile, id=pk)
+        if not user_can_upload_to_project(request.user, obj.project):
+            return Response({"error": "You are not assigned to this project"}, status=403)
+        old_file = obj.file.name
+        serializer = GaussianFileSerializer(
+            obj, data=request.data, partial=True, context={"request": request}
+        )
+        if serializer.is_valid():
+            upload = request.FILES.get("file")
+            extra = {"original_name": upload.name} if upload else {}
+            serializer.save(**extra)
+            delete_replaced_file(serializer.instance.file, old_file)
+            return Response(serializer.data)
+        return Response(serializer.errors, status=400)
+
+
 class GaussianFileDeleteView(APIView):
     def delete(self, request, pk):
         obj = get_object_or_404(GaussianFile, id=pk)

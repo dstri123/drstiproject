@@ -37,6 +37,7 @@ import { createProjectSlug } from "@/lib/utils";
 import { useToast } from "../../components/ToastContainer";
 import EnvironmentalDataCard from "./EnvironmentalDataCard";
 import GaussianFileCard from "./GaussianFileCard";
+import ImageFoldersPanel from "../photos/ImageFoldersPanel";
 
 export default function ProjectDetailsPage() {
   const { slug } = useParams();
@@ -682,16 +683,7 @@ export default function ProjectDetailsPage() {
             </UploadButton>
           </CardHeader>
           <CardContent className="pt-6">
-            <div className="flex flex-col items-center justify-center py-8 border-2 border-dashed border-gray-300 rounded-lg bg-gray-50/50">
-              <ImageIcon className="w-10 h-10 text-gray-400 mb-3" />
-              <p className="text-sm font-medium text-gray-700">
-                Image uploads managed separately
-              </p>
-              <p className="text-xs text-gray-600 mt-1 text-center max-w-xs">
-                Click "Upload Images" to extract ZIP files, set version toggles,
-                and preview all images
-              </p>
-            </div>
+            <ImageFoldersPanel projectId={projectId} />
           </CardContent>
         </Card>
 

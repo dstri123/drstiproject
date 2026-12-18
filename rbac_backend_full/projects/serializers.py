@@ -92,7 +92,10 @@ class GaussianFileSerializer(serializers.ModelSerializer):
         read_only_fields = ['project', 'original_name']
 
     def validate(self, attrs):
-        kind = attrs.get('kind')
+        # On an update the kind isn't sent and can't change: use the stored one.
+        kind = attrs.get('kind') or getattr(self.instance, 'kind', None)
+        if self.instance is not None:
+            attrs.pop('kind', None)
         upload = attrs.get('file')
         if upload is not None:
             ext = os.path.splitext(upload.name)[1].lower()
