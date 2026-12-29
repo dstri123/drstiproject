@@ -1,6 +1,7 @@
 import { renderHook, act } from "@testing-library/react";
 import * as THREE from "three";
 import usePicking from "./usePicking";
+import { applyHiddenElements } from "./elementVisibility";
 import { makeTestScene, clickAt, screenOf } from "./testScene";
 
 // usePicking reuses the category helpers from useModelLoader, whose loader
@@ -110,6 +111,62 @@ describe("usePicking – element metadata (no picking mode)", () => {
     expect(subset.userData).toEqual({ isIfcSelectionSubset: true, expressID: 9 });
     click(canvas, CENTER);
     expect(ifc.removeSubset).toHaveBeenCalled();
+  });
+});
+
+describe("usePicking – selection lifecycle", () => {
+  const ifcBox = (id = 5) => {
+    const g = new THREE.BoxGeometry(2, 2, 2);
+    g.setAttribute("expressID", new THREE.BufferAttribute(new Uint32Array(g.attributes.position.count).fill(id), 1));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial());
+    m.getIfcType = () => "IFCWALL";
+    return m;
+  };
+  const highlightOf = (m) => m.children.find((c) => c.userData.isIfcSelectionSubset);
+
+  test("clicking empty space deselects; FBX selections carry the mesh uuid", () => {
+    const { canvas, bimModel, onElementSelect } = setup();
+    click(canvas, CENTER);
+    expect(onElementSelect).toHaveBeenLastCalledWith(expect.objectContaining({ uuid: bimModel.uuid }));
+    click(canvas, { clientX: 1, clientY: 1 });
+    expect(onElementSelect).toHaveBeenLastCalledWith(null);
+  });
+
+  test("the click that ends an orbit drag does not change the selection", () => {
+    const { canvas, onElementSelect } = setup();
+    act(() => {
+      canvas.dispatchEvent(new MouseEvent("pointerdown", { clientX: 300, clientY: 300 }));
+    });
+    click(canvas, CENTER);
+    expect(onElementSelect).not.toHaveBeenCalled();
+    click(canvas, CENTER);
+    expect(onElementSelect).toHaveBeenCalledTimes(1);
+  });
+
+  test("removing the model clears its selection", () => {
+    const { canvas, onElementSelect, hook } = setup();
+    click(canvas, CENTER);
+    hook.unmount();
+    expect(onElementSelect).toHaveBeenLastCalledWith(null);
+  });
+
+  test("selecting a hidden element keeps it hidden, and showing it reveals the highlight", () => {
+    const ifc = ifcBox();
+    ifc.createSubset = jest.fn();
+    const { onElementSelect } = setup({ bimModel: ifc });
+    applyHiddenElements(ifc, new Set(["IFCWALL #5"]));
+    act(() => {
+      expect(window.selectBimElementById(5)).toBe(true);
+      expect(window.selectBimElementById(404)).toBe(false);
+    });
+    expect(ifc.createSubset).not.toHaveBeenCalled();
+    expect(onElementSelect).toHaveBeenLastCalledWith(expect.objectContaining({ expressID: 5, uuid: null }));
+    const h = highlightOf(ifc);
+    expect(h.visible).toBe(false);
+    applyHiddenElements(ifc, new Set());
+    expect(h.visible).toBe(true);
+    const [a, b, c] = h.geometry.index.array;
+    expect(new Set([a, b, c]).size).toBe(3); // real triangles, not collapsed ones
   });
 });
 

@@ -5,6 +5,10 @@ import {
   categorizeElementName,
   getSafeIfcType,
 } from "./useModelLoader";
+import { getOriginalIndex, isElementHidden } from "./elementVisibility";
+
+// Pointer travel (px) above which a press-release is a drag, not a click.
+const DRAG_THRESHOLD = 5;
 
 // An IFC model is loaded as ONE merged mesh, so the clicked mesh's own
 // name/transform belong to the whole model (empty name, identity rotation).
@@ -133,7 +137,8 @@ function buildElementHighlight(mesh, expressID, material) {
   const position = geometry?.attributes?.position;
   if (!ids || !position) return null;
 
-  const src = geometry.index?.array;
+  // Hidden elements have collapsed triangles in the live index.
+  const src = getOriginalIndex(geometry) || geometry.index?.array;
   const triCount = src ? src.length : position.count;
   const picked = [];
   for (let i = 0; i + 2 < triCount; i += 3) {
@@ -200,6 +205,28 @@ export default function usePicking(sceneData, modelData, props) {
     }
     selectedIfcSubsetRef.current = null;
   }, [sceneRef, bimModel]);
+
+  const clearHighlight = useCallback(() => {
+    clearIfcSubset();
+    if (highlightedRef.current) {
+      highlightedRef.current.material =
+        highlightedRef.current.userData.originalMaterial;
+      highlightedRef.current = null;
+    }
+  }, [clearIfcSubset]);
+
+  // A selection belongs to one model: drop it when that model is replaced or
+  // removed, so the sidebar doesn't keep describing an element that is gone.
+  const onElementSelectRef = useRef(onElementSelect);
+  onElementSelectRef.current = onElementSelect;
+  useEffect(() => {
+    if (!bimModel) return undefined;
+    return () => {
+      selectionTokenRef.current++;
+      clearHighlight();
+      onElementSelectRef.current?.(null);
+    };
+  }, [bimModel, clearHighlight]);
 
   // Draws (or redraws) the marker's circle + number onto an existing canvas.
   const drawMarkerCanvas = (canvas, color, labelNum) => {
@@ -337,20 +364,27 @@ export default function usePicking(sceneData, modelData, props) {
           depthTest: false,
           depthWrite: false,
         });
-        try {
-          subset = bimModel.createSubset({
-            ids: [expressID],
-            material: subsetMaterial,
-            customID: "selectedIfcElement",
-          });
-          subset.userData = {
-            isIfcSelectionSubset: true,
-            expressID,
-          };
-          selectedIfcSubsetRef.current = subset;
-        } catch (err) {
-          console.warn("IFC subset selection failed", err);
-          subset = null;
+        // createSubset copies triangles from the live index, which is
+        // collapsed for hidden elements — once anything has been hidden, use
+        // our own highlight (built from the original index) instead.
+        if (!getOriginalIndex(selectedMesh.geometry)) {
+          try {
+            subset = bimModel.createSubset({
+              ids: [expressID],
+              material: subsetMaterial,
+              customID: "selectedIfcElement",
+            });
+            subset.userData = {
+              isIfcSelectionSubset: true,
+              expressID,
+            };
+            // Don't let the highlight intercept later clicks.
+            subset.raycast = () => {};
+            selectedIfcSubsetRef.current = subset;
+          } catch (err) {
+            console.warn("IFC subset selection failed", err);
+            subset = null;
+          }
         }
 
         // web-ifc-three's createSubset depends on its internal model
@@ -372,6 +406,7 @@ export default function usePicking(sceneData, modelData, props) {
             subsetMaterial.dispose();
           }
         }
+        if (subset) subset.visible = !isElementHidden(bimModel, expressID);
       }
 
       if (!subset) {
@@ -436,6 +471,9 @@ export default function usePicking(sceneData, modelData, props) {
           "Unnamed",
         type: elementType,
         expressID,
+        // Overlap-count key for non-IFC meshes. All IFC elements share one
+        // merged mesh, so its uuid would give another element's count.
+        uuid: expressID == null ? selectedMesh.uuid : null,
         category,
         elementLabel,
         position: (elementCenter || worldPos).toArray(),
@@ -472,8 +510,24 @@ export default function usePicking(sceneData, modelData, props) {
       }
     };
 
+    let downAt = null;
+    const handlePointerDown = (e) => {
+      downAt = { x: e.clientX, y: e.clientY };
+    };
+
     const handleClick = (e) => {
       if (!cameraRef.current) return;
+
+      // Browsers also fire "click" after an orbit/pan drag; that must not
+      // change the selection or drop an alignment point.
+      const start = downAt;
+      downAt = null;
+      if (
+        start &&
+        Math.hypot(e.clientX - start.x, e.clientY - start.y) > DRAG_THRESHOLD
+      ) {
+        return;
+      }
 
       const rect = canvas.getBoundingClientRect();
 
@@ -516,14 +570,12 @@ export default function usePicking(sceneData, modelData, props) {
       if (!pickingMode && bimModel) {
         const hits = raycaster.current.intersectObject(bimModel, true);
 
-        clearIfcSubset();
-        if (highlightedRef.current) {
-          highlightedRef.current.material =
-            highlightedRef.current.userData.originalMaterial;
-          highlightedRef.current = null;
-        }
+        clearHighlight();
 
-        if (hits.length > 0) {
+        if (hits.length === 0) {
+          selectionTokenRef.current++;
+          onElementSelect?.(null);
+        } else {
           const rawHit = hits[0].object;
           const faceIndex = hits[0].faceIndex;
           const selectedMesh =
@@ -630,19 +682,16 @@ export default function usePicking(sceneData, modelData, props) {
         if (ids && ids.includes(expressID)) target = child;
       });
       if (!target) return false;
-      clearIfcSubset();
-      if (highlightedRef.current) {
-        highlightedRef.current.material =
-          highlightedRef.current.userData.originalMaterial;
-        highlightedRef.current = null;
-      }
+      clearHighlight();
       applySelection(target, expressID);
       return true;
     };
     window.selectBimElementById = selectById;
 
+    canvas.addEventListener("pointerdown", handlePointerDown);
     canvas.addEventListener("click", handleClick);
     return () => {
+      canvas.removeEventListener("pointerdown", handlePointerDown);
       canvas.removeEventListener("click", handleClick);
       if (window.selectBimElementById === selectById) {
         delete window.selectBimElementById;
@@ -663,7 +712,7 @@ export default function usePicking(sceneData, modelData, props) {
     onElementSelect,
     sceneRef,
     role,
-    clearIfcSubset,
+    clearHighlight,
   ]);
 
   useEffect(() => {
