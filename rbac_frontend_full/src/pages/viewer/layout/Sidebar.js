@@ -153,10 +153,10 @@ export default function ContextPanel(props) {
   // NEW — per-element overlapping point count for whatever is currently
   // selected. Prefers the IFC expressID key (matches useOverlap.js's
   // elemIds), falls back to the Three.js mesh uuid (elemUuids) for non-IFC
-  // meshes. Returns 0 (not undefined) when nothing is found, so downstream
-  // rendering never sees NaN/undefined.
+  // meshes. Returns 0 when the element has no overlap, and null when overlap
+  // has not been computed yet (the two must not look the same in the UI).
   const overlappingPoints = useMemo(() => {
-    if (!selectedElement || !overlapCounts) return 0;
+    if (!selectedElement || !overlapCounts) return null;
     const { byUuid, byExpressID } = overlapCounts;
     if (
       selectedElement.expressID != null &&
@@ -169,6 +169,11 @@ export default function ContextPanel(props) {
     }
     return 0;
   }, [selectedElement, overlapCounts]);
+
+  // Live visibility: the eye toggles change after the element was picked.
+  const selectedElementVisible =
+    bimVisible !== false &&
+    !hiddenElementNames?.has(selectedElement?.elementLabel);
 
   const panels = {
     // ── ISSUES ────────────────────────────────────────────────────────────────
@@ -256,6 +261,30 @@ export default function ContextPanel(props) {
                       ))}
                   </div>
                 </>
+              )}
+              {/* Selected element, directly below the outliner / categories */}
+              {bimFile && selectedElement && (
+                <div>
+                  <SectionLabel text="Selected Element" />
+                  <ElementMetadata
+                    selectedElement={{
+                      ...selectedElement,
+                      visible: selectedElementVisible,
+                    }}
+                    bimElementCount={bimElementCount}
+                    overlapElementCount={overlapElementCount}
+                    overlappingPoints={overlappingPoints}
+                    highlightOverlap={highlightOverlap}
+                    setHighlightOverlap={setHighlightOverlap}
+                    onSaveOverlapData={() => {
+                      if (window.sendOverlapSnapshot) {
+                        window.sendOverlapSnapshot();
+                      } else {
+                        info("Open a project with a BIM + Point Cloud first.");
+                      }
+                    }}
+                  />
+                </div>
               )}
               {bimFile && (
                 <ModelCard
@@ -469,27 +498,6 @@ export default function ContextPanel(props) {
           </>
         )}
 
-        {selectedElement && (
-          <>
-            <div style={divider} />
-            <SectionLabel text="Selected Element" />
-            <ElementMetadata
-              selectedElement={selectedElement}
-              bimElementCount={bimElementCount}
-              overlapElementCount={overlapElementCount}
-              overlappingPoints={overlappingPoints}
-              highlightOverlap={highlightOverlap}
-              setHighlightOverlap={setHighlightOverlap}
-              onSaveOverlapData={() => {
-                if (window.sendOverlapSnapshot) {
-                  window.sendOverlapSnapshot();
-                } else {
-                  info("Open a project with a BIM + Point Cloud first.");
-                }
-              }}
-            />
-          </>
-        )}
       </div>
     ),
 

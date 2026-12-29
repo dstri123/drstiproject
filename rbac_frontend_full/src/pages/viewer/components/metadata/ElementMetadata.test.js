@@ -45,14 +45,13 @@ test("shows element properties formatted to 2 decimals", () => {
   expect(screen.getByRole("button", { name: "ON" })).toBeInTheDocument();
 });
 
-test("missing fields fall back to dashes and 0", () => {
+test("missing fields fall back to dashes, and an uncomputed count is not shown as 0", () => {
   render(<ElementMetadata selectedElement={{}} setHighlightOverlap={jest.fn()} />);
   expect(screen.getByText("Name:").parentElement).toHaveTextContent("Name: —");
   expect(screen.getByText("Type:").parentElement).toHaveTextContent("Type: —");
   expect(screen.getByText("Position:").parentElement).toHaveTextContent("Position: [—]");
   expect(screen.getByText("Visible:").parentElement).toHaveTextContent("Visible: —");
-  expect(countEl()).toHaveTextContent("0");
-  expect(countEl()).toHaveStyle({ color: "black" });
+  expect(countEl()).toHaveTextContent("Turn on to count");
   expect(screen.getByRole("button", { name: "OFF" })).toBeInTheDocument();
 });
 

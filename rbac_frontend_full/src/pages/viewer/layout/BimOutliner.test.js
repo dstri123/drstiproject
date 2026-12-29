@@ -113,3 +113,28 @@ test("outliner hides a storey, selects an element and searches", async () => {
   expect(screen.getByText("/W1")).toBeInTheDocument();
   expect(screen.queryByText("/D1")).toBeNull();
 });
+
+test("scrolls to a new selection once, not on every expand/collapse", async () => {
+  const scroll = jest.fn();
+  Element.prototype.scrollIntoView = scroll;
+  const tree = await buildIfcSpatialTree(fakeModel, new Set([10, 11]));
+  render(<BimOutliner tree={tree} hiddenNames={new Set()} selectedExpressID={11} />);
+  expect(screen.getByText("/W1")).toBeInTheDocument(); // branch opened
+  expect(scroll).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByText("/00")); // expand another storey
+  expect(screen.getByText("/D1")).toBeInTheDocument();
+  expect(scroll).toHaveBeenCalledTimes(1);
+  delete Element.prototype.scrollIntoView;
+});
+
+test("the list is 13 rows tall, with or without a selection", async () => {
+  const tree = await buildIfcSpatialTree(fakeModel, new Set([10, 11]));
+  const { rerender } = render(<BimOutliner tree={tree} hiddenNames={new Set()} selectedExpressID={null} />);
+  const height = `${13 * 22 + 4}px`;
+  expect(screen.getByRole("tree")).toHaveStyle({ maxHeight: height, overflowY: "auto" });
+  Element.prototype.scrollIntoView = jest.fn();
+  rerender(<BimOutliner tree={tree} hiddenNames={new Set()} selectedExpressID={11} />);
+  expect(screen.getByRole("tree")).toHaveStyle({ maxHeight: height });
+  expect(screen.getByText("/W1").closest('[role="treeitem"]')).toHaveAttribute("aria-selected", "true");
+  delete Element.prototype.scrollIntoView;
+});
