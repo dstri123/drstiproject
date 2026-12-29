@@ -325,6 +325,7 @@ export default function CameraPreviewPanel({
   return (
     <div
       id="camera-preview"
+      className="viewer-theme-fixed" // already dark in both themes
       style={{
         position: "fixed",
         // Sit inside the 3D viewport, below the app header, so the header's

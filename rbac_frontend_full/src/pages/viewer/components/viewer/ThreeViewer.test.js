@@ -142,6 +142,21 @@ describe("ThreeViewer", () => {
     expect(mockScene.sceneData.gridRef.current.visible).toBe(false);
   });
 
+  test("the gear opens the Display Model card and its settings reach the scene", async () => {
+    localStorage.removeItem("viewer.displaySettings");
+    renderViewer();
+    const scene = mockScene.sceneData.sceneRef.current;
+    expect(scene.background.getHexString()).toBe("f3f4f6");
+    await userEvent.click(screen.getByTitle("Display settings"));
+    expect(screen.getByRole("region", { name: "Display Model" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Background Color" }));
+    await userEvent.click(screen.getByRole("button", { name: "#C9C9C9" }));
+    expect(scene.background.getHexString()).toBe("c9c9c9");
+    await userEvent.click(screen.getByTitle("Display settings"));
+    expect(screen.queryByRole("region", { name: "Display Model" })).not.toBeInTheDocument();
+    localStorage.removeItem("viewer.displaySettings");
+  });
+
   test("window.toggleSectionBox enables the section box (clip bar + clipping)", () => {
     renderViewer();
     act(() => window.toggleSectionBox());
