@@ -229,6 +229,24 @@ export default function useOverlap(sceneData, modelData, props) {
     setOverlapCounts, // NEW
   ]);
 
+  // Results belong to one BIM + point-cloud pair: drop them when either model
+  // is replaced or removed. Declared before the toggle effect, which then
+  // recomputes for the new pair if the highlight is on.
+  useEffect(
+    () => () => {
+      setOverlapElementCount?.(0);
+      setOverlapElementNames?.([]);
+      setOverlapCounts?.(null);
+    },
+    [
+      bimModel,
+      pcModel,
+      setOverlapElementCount,
+      setOverlapElementNames,
+      setOverlapCounts,
+    ],
+  );
+
   // Toggle on/off.
   useEffect(() => {
     if (!pcModel) return;

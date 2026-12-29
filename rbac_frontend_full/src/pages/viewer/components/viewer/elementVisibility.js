@@ -1,3 +1,5 @@
+import * as THREE from "three";
+
 // Per-element show/hide toggled from the sidebar's "BIM Element Categories"
 // list. IFC elements are merged into one mesh per material (see
 // setupBimObject in useModelLoader.js) — there's no separate Object3D per
@@ -12,11 +14,106 @@
 // from the untouched triangle list instead of compounding edits.
 const ORIGINAL_INDEX_CACHE = new WeakMap();
 
+// bimModel -> Set of express IDs currently hidden.
+const HIDDEN_IDS = new WeakMap();
+
+// edge-line geometry -> per-segment list of the express IDs it outlines.
+const EDGE_OWNERS_CACHE = new WeakMap();
+
+// The untouched triangle list of a geometry that has had elements hidden, or
+// null when its live index was never modified.
+export function getOriginalIndex(geometry) {
+  return ORIGINAL_INDEX_CACHE.get(geometry) || null;
+}
+
+export function isElementHidden(bimModel, expressID) {
+  return HIDDEN_IDS.get(bimModel)?.has(expressID) ?? false;
+}
+
 // Sidebar labels for IFC elements are built as `${ifcType} #${expressID}`
 // (see useModelLoader.js / usePicking.js) — pull the id back out of that.
 function expressIdFromLabel(name) {
   const m = /#(\d+)\s*$/.exec(name || "");
   return m ? Number(m[1]) : null;
+}
+
+// Which elements each outline segment belongs to. EdgesGeometry copies vertex
+// positions verbatim from the triangles, so a segment can be matched to its
+// triangle edge by position. Built once per model, on the first hide.
+function getEdgeOwners(edgeGeometry, geometry, triangles) {
+  const cached = EDGE_OWNERS_CACHE.get(edgeGeometry);
+  if (cached) return cached;
+
+  const position = geometry.attributes.position;
+  const ids = geometry.attributes.expressID.array;
+  const pointIds = new Map();
+  const pointId = (attr, i) => {
+    const key = `${attr.getX(i)},${attr.getY(i)},${attr.getZ(i)}`;
+    let id = pointIds.get(key);
+    if (id === undefined) {
+      id = pointIds.size;
+      pointIds.set(key, id);
+    }
+    return id;
+  };
+  const edgePositions = edgeGeometry.attributes.position;
+  const stride = position.count + edgePositions.count + 1;
+  const edgeKey = (a, b) => (a < b ? a * stride + b : b * stride + a);
+
+  const vertexPoint = new Uint32Array(position.count);
+  for (let i = 0; i < position.count; i++) vertexPoint[i] = pointId(position, i);
+
+  // Only edges that are actually drawn need an owner list.
+  const owners = new Map();
+  const segments = [];
+  for (let i = 0; i + 1 < edgePositions.count; i += 2) {
+    const key = edgeKey(pointId(edgePositions, i), pointId(edgePositions, i + 1));
+    let list = owners.get(key);
+    if (!list) {
+      list = [];
+      owners.set(key, list);
+    }
+    segments.push(list);
+  }
+  for (let t = 0; t + 2 < triangles.length; t += 3) {
+    const id = ids[triangles[t]];
+    for (let e = 0; e < 3; e++) {
+      const list = owners.get(
+        edgeKey(
+          vertexPoint[triangles[t + e]],
+          vertexPoint[triangles[t + ((e + 1) % 3)]],
+        ),
+      );
+      if (list && !list.includes(id)) list.push(id);
+    }
+  }
+  EDGE_OWNERS_CACHE.set(edgeGeometry, segments);
+  return segments;
+}
+
+// Draw only the outline segments that still belong to a visible element.
+function applyHiddenEdges(mesh, triangles, hiddenExpressIds) {
+  const edgeGeometry = mesh.children.find(
+    (c) => c.name === "__bim_edges",
+  )?.geometry;
+  if (!edgeGeometry?.attributes?.position) return;
+  const segments = getEdgeOwners(edgeGeometry, mesh.geometry, triangles);
+  if (!edgeGeometry.index) {
+    edgeGeometry.setIndex(
+      new THREE.BufferAttribute(new Uint32Array(segments.length * 2), 1),
+    );
+  }
+  const arr = edgeGeometry.index.array;
+  let n = 0;
+  segments.forEach((ownerIds, s) => {
+    if (ownerIds.length && ownerIds.every((id) => hiddenExpressIds.has(id))) {
+      return;
+    }
+    arr[n++] = s * 2;
+    arr[n++] = s * 2 + 1;
+  });
+  edgeGeometry.index.needsUpdate = true;
+  edgeGeometry.setDrawRange(0, n);
 }
 
 export function applyHiddenElements(bimModel, hiddenNames) {
@@ -30,8 +127,15 @@ export function applyHiddenElements(bimModel, hiddenNames) {
     else hiddenMeshNames.add(name);
   });
 
+  HIDDEN_IDS.set(bimModel, hiddenExpressIds);
+
   bimModel.traverse((child) => {
     if (!child.isMesh) return;
+    // The red selection overlay follows the element it highlights.
+    if (child.userData.isIfcSelectionSubset) {
+      child.visible = !hiddenExpressIds.has(child.userData.expressID);
+      return;
+    }
     const geometry = child.geometry;
     const expressIDAttr = geometry?.attributes?.expressID;
     const index = geometry?.index;
@@ -68,5 +172,6 @@ export function applyHiddenElements(bimModel, hiddenNames) {
       }
     }
     index.needsUpdate = true;
+    applyHiddenEdges(child, original, hiddenExpressIds);
   });
 }

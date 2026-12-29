@@ -32,6 +32,8 @@ function ElementMetadata({
           fontSize: "13px",
           border: "1px solid #d1d5db",
           marginTop: "8px",
+          marginBottom: "10px",
+          overflowWrap: "anywhere",
         }}
       >
         <div>
@@ -98,6 +100,8 @@ function ElementMetadata({
               onClick={() => setHighlightOverlap((prev) => !prev)}
               style={{
                 padding: "4px 10px",
+                flexShrink: 0,
+                whiteSpace: "nowrap",
                 fontSize: "12px",
                 borderRadius: "12px",
                 border: "none",
@@ -122,7 +126,13 @@ function ElementMetadata({
                 highlightOverlap && overlappingPoints > 0 ? "#16a34a" : "black",
             }}
           >
-            {overlappingPoints ?? 0}
+            {overlappingPoints ?? (
+              <span style={{ fontWeight: 400, color: "#6b7280" }}>
+                {highlightOverlap
+                  ? "Load a point cloud to count"
+                  : "Turn on to count"}
+              </span>
+            )}
           </div>
 
           {/* NEW — saves the current overlap data (per-element overlapping
@@ -137,8 +147,6 @@ function ElementMetadata({
           </SaveButton>
         </div>
       </div>
-
-      <hr style={{ margin: "20px 0", borderColor: "#ddd" }} />
     </>
   );
 }

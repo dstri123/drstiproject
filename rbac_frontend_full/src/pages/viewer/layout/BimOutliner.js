@@ -27,6 +27,9 @@ import {
 
 const ROW_HEIGHT = 22;
 const INDENT = 12;
+// The list shows this many rows at a time; the rest is reached by scrolling.
+const VISIBLE_ROWS = 13;
+const LIST_PADDING = 2;
 
 const TYPE_ICONS = {
   IFCPROJECT: Folder,
@@ -93,6 +96,8 @@ export default function BimOutliner({
   const [expanded, setExpanded] = useState(() => defaultExpanded(tree));
   const [query, setQuery] = useState("");
   const selectedRowRef = useRef(null);
+  // True from a selection change until its row has been scrolled to.
+  const pendingScrollRef = useRef(false);
 
   // Reset expansion when a different model's tree arrives.
   useEffect(() => {
@@ -102,6 +107,7 @@ export default function BimOutliner({
 
   // Picking an element in 3D reveals it in the tree.
   useEffect(() => {
+    pendingScrollRef.current = selectedExpressID != null;
     if (!tree || selectedExpressID == null) return;
     const path = findPath(tree, selectedExpressID);
     if (!path) return;
@@ -112,12 +118,17 @@ export default function BimOutliner({
     });
   }, [tree, selectedExpressID]);
 
+  // Scroll once per selection, as soon as its row is rendered (the branch may
+  // still be expanding, or a search may be hiding it). Later expand/collapse
+  // clicks must not pull the list back to the selected row.
   useEffect(() => {
-    selectedRowRef.current?.scrollIntoView({
+    if (!pendingScrollRef.current || !selectedRowRef.current) return;
+    pendingScrollRef.current = false;
+    selectedRowRef.current.scrollIntoView({
       block: "nearest",
       behavior: "smooth",
     });
-  }, [selectedExpressID, expanded]);
+  }, [selectedExpressID, expanded, query]);
 
   const q = query.trim().toLowerCase();
   const visibleTree = useMemo(
@@ -149,7 +160,9 @@ export default function BimOutliner({
     const isSelected = node.id === selectedExpressID;
     const Icon = TYPE_ICONS[node.type] || Box;
     const iconColor = ICON_COLORS[node.type] || "#ea580c";
-    const canSelect = !!node.label && !node.isSpatial;
+    // Spatial rows expand on click, unless there is nothing to expand (e.g. an
+    // IfcSpace that has its own geometry).
+    const canSelect = !!node.label && (!node.isSpatial || !hasChildren);
 
     return (
       <React.Fragment key={node.id}>
@@ -167,6 +180,7 @@ export default function BimOutliner({
             display: "flex",
             alignItems: "center",
             height: ROW_HEIGHT,
+            boxSizing: "border-box",
             paddingLeft: 4 + depth * INDENT,
             paddingRight: 4,
             gap: 4,
@@ -184,8 +198,9 @@ export default function BimOutliner({
         >
           <span
             onClick={(e) => {
+              if (!hasChildren) return; // let the row handle it
               e.stopPropagation();
-              if (hasChildren) toggleExpand(node.id);
+              toggleExpand(node.id);
             }}
             style={{
               width: 14,
@@ -206,8 +221,7 @@ export default function BimOutliner({
             style={{
               flex: 1,
               minWidth: 0,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
+              display: "flex",
               whiteSpace: "nowrap",
               fontSize: 11,
               color: allHidden ? "#c1c7d0" : isSelected ? "#1d4ed8" : "#374151",
@@ -215,10 +229,32 @@ export default function BimOutliner({
               fontWeight: isSelected ? 700 : node.isSpatial ? 600 : 400,
             }}
           >
-            <span style={{ color: allHidden ? "inherit" : "#6b7280", fontWeight: 400 }}>
+            {/* In a narrow panel the class gives way first, so the element's
+                own name stays readable. */}
+            <span
+              style={{
+                flex: "0 1000 auto",
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                color: allHidden ? "inherit" : "#6b7280",
+                fontWeight: 400,
+              }}
+            >
               {node.typeLabel}
             </span>
-            {node.name ? `/${node.name}` : ""}
+            {node.name && (
+              <span
+                style={{
+                  flex: "0 1 auto",
+                  minWidth: 0,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {`/${node.name}`}
+              </span>
+            )}
           </span>
           {node.elevation != null && (
             <span
@@ -321,7 +357,15 @@ export default function BimOutliner({
           </button>
         )}
       </div>
-      <div role="tree" style={{ maxHeight: 420, overflowY: "auto", padding: "2px 0" }}>
+      <div
+        role="tree"
+        style={{
+          boxSizing: "border-box",
+          maxHeight: VISIBLE_ROWS * ROW_HEIGHT + 2 * LIST_PADDING,
+          overflowY: "auto",
+          padding: `${LIST_PADDING}px 0`,
+        }}
+      >
         {visibleTree ? (
           renderNode(visibleTree, 0)
         ) : (

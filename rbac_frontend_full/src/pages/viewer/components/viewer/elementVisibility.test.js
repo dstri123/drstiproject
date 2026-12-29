@@ -78,3 +78,28 @@ describe("applyHiddenElements", () => {
     expect(Array.from(geometry.index.array)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
   });
 });
+
+test("hiding an IFC element also hides its outline, and showing it restores it", () => {
+  // Two separate boxes merged into one geometry, as IFC models are.
+  const a = new THREE.BoxGeometry(1, 1, 1);
+  const b = new THREE.BoxGeometry(1, 1, 1).translate(5, 0, 0);
+  const n = a.attributes.position.count;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(
+    new Float32Array([...a.attributes.position.array, ...b.attributes.position.array]), 3));
+  g.setAttribute("expressID", new THREE.BufferAttribute(
+    new Uint32Array(n * 2).map((_, i) => (i < n ? 1 : 2)), 1));
+  g.setIndex([...a.index.array, ...Array.from(b.index.array, (i) => i + n)]);
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial());
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(g, 30));
+  edges.name = "__bim_edges";
+  mesh.add(edges);
+
+  applyHiddenElements(mesh, new Set(["IFCWALL #1"]));
+  const { index, drawRange, attributes } = edges.geometry;
+  expect(drawRange.count).toBe(24); // the 12 edges of box 2
+  for (let i = 0; i < 24; i++) expect(attributes.position.getX(index.array[i])).toBeGreaterThan(4);
+
+  applyHiddenElements(mesh, new Set());
+  expect(edges.geometry.drawRange.count).toBe(48);
+});

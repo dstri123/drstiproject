@@ -144,3 +144,24 @@ describe("useOverlap", () => {
     expect(cbs.setOverlapCounts.mock.calls[0][0].byExpressID.size).toBe(0);
   });
 });
+
+test("replacing or removing a model drops the previous pair's counts", () => {
+  const sceneData = { rendererRef: { current: null } };
+  const cbs = {
+    setOverlapElementCount: jest.fn(),
+    setOverlapElementNames: jest.fn(),
+    setOverlapCounts: jest.fn(),
+  };
+  const pcModel = cloud([[0.05, 0.05, 0.05]]);
+  const { rerender } = renderHook(
+    ({ bimModel }) => useOverlap(sceneData, { bimModel, pcModel }, { highlightOverlap: true, ...cbs }),
+    { initialProps: { bimModel: ifcMesh() } },
+  );
+  // New model with the highlight on: cleared, then recomputed (in that order).
+  rerender({ bimModel: ifcMesh() });
+  expect(cbs.setOverlapCounts.mock.calls.at(-2)[0]).toBeNull();
+  expect(cbs.setOverlapCounts.mock.calls.at(-1)[0].byExpressID.get(1)).toBe(1);
+  rerender({ bimModel: null });
+  expect(cbs.setOverlapCounts).toHaveBeenLastCalledWith(null);
+  expect(cbs.setOverlapElementNames).toHaveBeenLastCalledWith([]);
+});

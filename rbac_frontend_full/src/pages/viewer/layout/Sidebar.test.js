@@ -264,7 +264,9 @@ describe("models panel", () => {
       byExpressID: new Map([[101, 42]]),
       byUuid: new Map([["u-1", 7]]),
     };
+    const bimFile = { name: "t.ifc" };
     const { rerender } = renderPanel("models", {
+      bimFile,
       selectedElement: { expressID: 101, uuid: "u-1" },
       overlapCounts,
     });
@@ -272,6 +274,7 @@ describe("models panel", () => {
     rerender(
       <ContextPanel
         activePanel="models"
+        bimFile={bimFile}
         selectedElement={{ expressID: 999, uuid: "u-1" }}
         overlapCounts={overlapCounts}
       />,
@@ -280,17 +283,46 @@ describe("models panel", () => {
     rerender(
       <ContextPanel
         activePanel="models"
+        bimFile={bimFile}
         selectedElement={{ uuid: "nope" }}
         overlapCounts={overlapCounts}
       />,
     );
     expect(countFor()).toBe("0");
-    rerender(<ContextPanel activePanel="models" selectedElement={{ uuid: "u-1" }} />);
-    expect(countFor()).toBe("0");
+    rerender(
+      <ContextPanel activePanel="models" bimFile={bimFile} selectedElement={{ uuid: "u-1" }} />,
+    );
+    expect(countFor()).toBe("Turn on to count");
+  });
+
+  test("selected element sits between the outliner and the model cards, with live visibility", () => {
+    const props = {
+      bimFile: { name: "t.ifc" },
+      bimVisible: true,
+      bimSpatialTree: {
+        id: 7, type: "IFCWALL", typeLabel: "IfcWall", name: "W", elevation: null,
+        isSpatial: false, label: "IFCWALL #7", elementLabels: ["IFCWALL #7"], children: [],
+      },
+      hiddenElementNames: new Set(),
+      selectedElement: { name: "W", expressID: null, elementLabel: "IFCWALL #7", visible: true },
+    };
+    const { rerender } = renderPanel("models", props);
+    const label = screen.getByText("Selected Element");
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(screen.getByRole("tree").compareDocumentPosition(label) & follows).toBeTruthy();
+    expect(label.compareDocumentPosition(screen.getByText("t.ifc")) & follows).toBeTruthy();
+    const visible = () => screen.getByText("Visible:").parentElement.textContent;
+    expect(visible()).toBe("Visible: true");
+    rerender(
+      <ContextPanel activePanel="models" {...props} hiddenElementNames={new Set(["IFCWALL #7"])} />,
+    );
+    expect(visible()).toBe("Visible: false");
+    rerender(<ContextPanel activePanel="models" {...props} bimVisible={false} />);
+    expect(visible()).toBe("Visible: false");
   });
 
   test("Save Data sends the overlap snapshot, or explains what is missing", async () => {
-    renderPanel("models", { selectedElement: { name: "X" } });
+    renderPanel("models", { bimFile: { name: "t.ifc" }, selectedElement: { name: "X" } });
     await userEvent.click(screen.getByRole("button", { name: "Save Data" }));
     expect(mockToast.info).toHaveBeenCalledWith("Open a project with a BIM + Point Cloud first.");
     window.sendOverlapSnapshot = jest.fn();
