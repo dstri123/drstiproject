@@ -15,8 +15,8 @@ beforeEach(() => {
 const EXPECTED_MENU = {
   superadmin: ["Organizations", "Activity Log"],
   admin: ["Project Contributors", "Project Setup", "Activity Log"],
-  project_manager: ["Dashboard", "Photo Folders"],
-  project_engineer: ["Dashboard", "Photo Folders"],
+  project_manager: ["Dashboard"],
+  project_engineer: ["Dashboard"],
   data_contributor: ["Projects", "Tools"],
   site_engineer: ["Dashboard"],
   viewer: [],
