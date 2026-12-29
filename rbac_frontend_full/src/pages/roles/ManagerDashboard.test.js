@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import API from "../../api/axios";
@@ -18,6 +18,10 @@ function Viewer() {
   return <div>viewer {useParams().slug}</div>;
 }
 
+function Downloads() {
+  return <div>downloads {useParams().slug}</div>;
+}
+
 function renderPage() {
   render(
     <MemoryRouter initialEntries={["/manager"]}>
@@ -25,6 +29,7 @@ function renderPage() {
         <Route path="/manager" element={<ManagerDashboard />} />
         <Route path="/viewer/:slug" element={<Viewer />} />
         <Route path="/project-dashboard/:slug" element={<div>overview page</div>} />
+        <Route path="/project/:slug/downloads" element={<Downloads />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -71,11 +76,6 @@ test("a failed load still renders the page with no cards", async () => {
 });
 
 describe("Download button", () => {
-  beforeEach(() => {
-    URL.createObjectURL = jest.fn(() => "blob:zip");
-    URL.revokeObjectURL = jest.fn();
-  });
-
   test.each(["project_manager", "project_engineer"])("is shown for %s", async (role) => {
     localStorage.setItem("role", role);
     API.get.mockResolvedValue({ data: [{ id: 4, project_name: "Tower A" }] });
@@ -91,42 +91,12 @@ describe("Download button", () => {
     expect(screen.queryByRole("button", { name: /download/i })).not.toBeInTheDocument();
   });
 
-  test("downloads the project's data ZIP with the server's file name", async () => {
+  test("opens the project's downloads page instead of downloading a ZIP", async () => {
     localStorage.setItem("role", "project_manager");
-    const click = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    const blob = new Blob(["zip"]);
-    API.get.mockImplementation((url) =>
-      url === "projects/"
-        ? Promise.resolve({ data: [{ id: 4, project_name: "Tower A" }] })
-        : Promise.resolve({ data: blob, headers: { "content-disposition": 'attachment; filename="tower-a-data.zip"' } }),
-    );
-    let downloadName;
-    click.mockImplementation(function () {
-      downloadName = this.download;
-    });
+    API.get.mockResolvedValue({ data: [{ id: 4, slug: "tower-a", project_name: "Tower A" }] });
     renderPage();
     await userEvent.click(await screen.findByRole("button", { name: /download/i }));
-    expect(API.get).toHaveBeenCalledWith("projects/4/download/", { responseType: "blob" });
-    expect(URL.createObjectURL).toHaveBeenCalledWith(blob);
-    expect(downloadName).toBe("tower-a-data.zip");
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:zip");
-  });
-
-  test("shows the server's error message when the download fails", async () => {
-    localStorage.setItem("role", "project_engineer");
-    API.get.mockImplementation((url) =>
-      url === "projects/"
-        ? Promise.resolve({ data: [{ id: 4, project_name: "Tower A" }] })
-        : Promise.reject({
-            response: {
-              data: new Blob([JSON.stringify({ error: "No data has been uploaded for this project yet" })]),
-            },
-          }),
-    );
-    renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: /download/i }));
-    await waitFor(() =>
-      expect(mockToast.error).toHaveBeenCalledWith("No data has been uploaded for this project yet"),
-    );
+    expect(screen.getByText("downloads tower-a")).toBeInTheDocument();
+    expect(API.get).not.toHaveBeenCalledWith(expect.stringContaining("/download/"), expect.anything());
   });
 });

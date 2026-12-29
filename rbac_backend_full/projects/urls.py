@@ -39,5 +39,4 @@ urlpatterns = [
     path("gaussian-files/<int:pk>/delete/", GaussianFileDeleteView.as_view()),
     path("gaussian-files/<int:pk>/update/", GaussianFileUpdateView.as_view()),
     path("projects/<int:project_id>/schedule/", ProjectScheduleView.as_view()),
-    path("projects/<int:project_id>/download/", ProjectDataDownloadView.as_view()),
 ]
