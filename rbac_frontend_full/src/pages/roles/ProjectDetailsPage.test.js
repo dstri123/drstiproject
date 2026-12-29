@@ -10,6 +10,7 @@ jest.mock("../../api/axios", () => {
   Object.assign(api, { get: jest.fn(), post: jest.fn(), put: jest.fn(), patch: jest.fn(), delete: jest.fn() });
   return { __esModule: true, default: api };
 });
+jest.mock("./MatrixFileCard", () => ({ projectId }) => <div>matrix-file {String(projectId)}</div>);
 jest.mock("./GaussianFileCard", () => ({ kind, projectId }) => <div>gaussian {kind} {String(projectId)}</div>);
 jest.mock("../photos/ImageFoldersPanel", () => ({ projectId }) => <div>image-folders {String(projectId)}</div>);
 jest.mock("./EnvironmentalDataCard", () => ({ projectId }) => <div>environmental {String(projectId)}</div>);
@@ -77,6 +78,7 @@ test("loads the project by slug and its BIM / point cloud rows", async () => {
   expect(screen.getByText("gaussian points3d 5")).toBeInTheDocument();
   expect(screen.getByText("environmental 5")).toBeInTheDocument();
   expect(screen.getByText("image-folders 5")).toBeInTheDocument();
+  expect(screen.getByText("matrix-file 5")).toBeInTheDocument();
 });
 
 test("unknown slug renders empty sections without a project id", async () => {

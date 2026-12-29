@@ -103,8 +103,12 @@ class CameraFile(models.Model):
 
 
 class MatrixFile(models.Model):
+    """Alignment matrix (4x4 JSON) for the project: the viewer applies the
+    latest one to the point cloud (to line it up with the BIM model) and to
+    the camera positions. Not tied to an image folder; batch_name is kept
+    only for files uploaded per folder before that change."""
     project = models.ForeignKey(Project, on_delete=models.CASCADE)
-    batch_name = models.CharField(max_length=255)
+    batch_name = models.CharField(max_length=255, blank=True, default="")
     file = models.FileField(upload_to="matrix_files/", validators=[validate_matrix_file])
     date = models.DateField()
     is_latest = models.BooleanField(default=False)

@@ -749,16 +749,14 @@ class MatrixFileView(APIView):
         if not user_can_upload_to_project(request.user, project):
             return Response({"error": "You are not assigned to this project"}, status=403)
 
-        batch_name = request.data.get("batch_name")
-        if not batch_name:
-            return Response({"batch_name": "This field is required."}, status=400)
-
+        # The matrix belongs to the whole project (no image folder needed),
+        # so there is one LATEST matrix per project.
         is_latest = as_bool(request.data.get("is_latest"))
         serializer = MatrixFileSerializer(data=request.data, context={"request": request})
 
         if serializer.is_valid():
             if is_latest:
-                MatrixFile.objects.filter(project=project, batch_name=batch_name).update(is_latest=False)
+                MatrixFile.objects.filter(project=project).update(is_latest=False)
             serializer.save(project=project)
             return Response(serializer.data)
 
@@ -782,7 +780,7 @@ class MatrixDeleteView(APIView):
         promoted_id = None
         if was_latest:
             newest = MatrixFile.objects.filter(
-                project=obj.project, batch_name=obj.batch_name
+                project=obj.project
             ).order_by("-date", "-id").first()
             if newest:
                 newest.is_latest = True
@@ -804,7 +802,7 @@ class MatrixUpdateView(APIView):
         if serializer.is_valid():
             if is_latest:
                 MatrixFile.objects.filter(
-                    project=mat.project, batch_name=mat.batch_name
+                    project=mat.project
                 ).exclude(id=mat.id).update(is_latest=False)
             serializer.save()
             delete_replaced_file(serializer.instance.file, old_file)

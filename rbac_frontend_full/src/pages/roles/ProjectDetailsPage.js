@@ -37,6 +37,7 @@ import { createProjectSlug } from "@/lib/utils";
 import { useToast } from "../../components/ToastContainer";
 import EnvironmentalDataCard from "./EnvironmentalDataCard";
 import GaussianFileCard from "./GaussianFileCard";
+import MatrixFileCard from "./MatrixFileCard";
 import ImageFoldersPanel from "../photos/ImageFoldersPanel";
 
 export default function ProjectDetailsPage() {
@@ -658,6 +659,8 @@ export default function ProjectDetailsPage() {
             )}
           </CardContent>
         </Card>
+
+        <MatrixFileCard projectId={projectId} />
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2 bg-slate-50/50 rounded-t-xl border-b mb-4">

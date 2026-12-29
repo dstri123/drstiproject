@@ -7,7 +7,8 @@ import {
 import FileRowsCard from "../roles/FileRowsCard";
 import API from "../../api/axios";
 
-// Camera / matrix files, each attached to one image folder (batch).
+// Camera files, each attached to one image folder (batch). The Matrix File
+// (.json) is project-wide and has its own card on the project page.
 const FILE_KINDS = [
   {
     kind: "camera",
@@ -15,13 +16,6 @@ const FILE_KINDS = [
     description: "Camera parameters for the images in this folder",
     accept: ".txt",
     addLabel: "Add Image File",
-  },
-  {
-    kind: "matrix",
-    title: "Matrix File (.json)",
-    description: "Transformation matrix for the images in this folder",
-    accept: ".json",
-    addLabel: "Add Matrix File",
   },
 ];
 
@@ -53,7 +47,7 @@ const formatDate = (ms) =>
     : "—";
 
 // Images section of the project page: the uploaded image folders as cards,
-// and the Camera (.txt) / Matrix (.json) files of the selected folder.
+// and the Camera (.txt) file of the selected folder.
 export default function ImageFoldersPanel({ projectId }) {
   const [folders, setFolders] = useState([]);
   const [loaded, setLoaded] = useState(false);
@@ -92,8 +86,8 @@ export default function ImageFoldersPanel({ projectId }) {
             : "No image folders uploaded yet"}
         </p>
         <p className="text-xs text-gray-600 mt-1 text-center max-w-xs">
-          Click "Upload Images" to upload a ZIP of photos. Camera and matrix
-          files can be added once a folder is uploaded.
+          Click "Upload Images" to upload a ZIP of photos. Camera files can be
+          added once a folder is uploaded.
         </p>
       </div>
     );
@@ -110,7 +104,7 @@ export default function ImageFoldersPanel({ projectId }) {
             </span>
           </h4>
           <p className="text-xs text-gray-500">
-            Select a folder to manage its camera &amp; matrix files
+            Select a folder to manage its camera files
           </p>
         </div>
 
@@ -173,7 +167,7 @@ export default function ImageFoldersPanel({ projectId }) {
 
       <div className="space-y-3">
         <h4 className="text-sm font-semibold text-black">
-          Camera &amp; Matrix Files
+          Camera Files
           <span className="ml-2 text-xs font-normal text-gray-500">
             for folder <strong className="text-gray-700">{selected}</strong>
           </span>

@@ -300,8 +300,52 @@ class CameraFileTests(BatchFileTestsMixin, ProjectsTestBase):
 
 
 class MatrixFileTests(BatchFileTestsMixin, ProjectsTestBase):
+    """Matrix files belong to the whole project: no image folder is needed and
+    there is one LATEST matrix per project (the per-batch tests are replaced)."""
     model, kind, bad_ext, not_found = MatrixFile, "matrix", ".json", "Matrix file not found"
     good = staticmethod(js)
+
+    def test_upload_and_latest_is_per_batch(self):
+        self.login(self.admin)
+        a = self.upload("b1").data["id"]
+        old_batch = self.upload("b2").data["id"]
+        r = self.client.post(self.list_url(), {"date": "2026-02-01", "is_latest": True, "file": self.good()},
+                             format="multipart")
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual((r.data["batch_name"], r.data["is_latest"]), ("", True))
+        self.assertFalse(self.model.objects.get(id=a).is_latest)
+        self.assertFalse(self.model.objects.get(id=old_batch).is_latest)
+        self.assertEqual(self.model.objects.filter(is_latest=True).get().id, r.data["id"])
+
+    def test_upload_validation(self):
+        self.login(self.admin)
+        r = self.client.post(self.list_url(), {"date": "2026-01-01", "file": SimpleUploadedFile("x.bin", b"x")},
+                             format="multipart")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn(self.bad_ext, str(r.data["file"]))
+        r = self.client.post(self.list_url(), {"file": self.good()}, format="multipart")
+        self.assertIn("date", r.data)
+        self.assertFalse(self.model.objects.exists())
+
+    def test_delete_latest_promotes_newest_in_same_batch(self):
+        old = self.make(date=D1)
+        newer = self.make(batch="b2", date=D2)
+        latest = self.make(date=D3, latest=True)
+        self.login(self.admin)
+        r = self.client.delete(f"/api/v1/{self.kind}/{latest.id}/delete/")
+        self.assertEqual((r.status_code, r.data["promoted_latest_id"]), (200, newer.id))
+        self.assertTrue(self.model.objects.get(id=newer.id).is_latest)
+        self.assertFalse(self.model.objects.get(id=old.id).is_latest)
+
+    def test_update_sets_latest_within_batch(self):
+        a = self.make(latest=True)
+        b = self.make(batch="")
+        other = self.make(batch="b2", latest=True)
+        self.login(self.admin)
+        r = self.client.put(f"/api/v1/{self.kind}/{b.id}/update/", {"is_latest": True}, format="json")
+        self.assertEqual((r.status_code, r.data["is_latest"]), (200, True))
+        self.assertFalse(self.model.objects.get(id=a.id).is_latest)
+        self.assertFalse(self.model.objects.get(id=other.id).is_latest)
 
 
 # ── BIM / point-cloud update ─────────────────────────────────────────────────

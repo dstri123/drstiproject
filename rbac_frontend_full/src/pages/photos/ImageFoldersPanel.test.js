@@ -8,7 +8,7 @@ jest.mock("../../api/axios", () => ({
   default: { get: jest.fn() },
 }));
 
-// The camera / matrix rows themselves are covered by FileRowsCard.test.js.
+// The camera rows themselves are covered by FileRowsCard.test.js.
 const mockRowsCard = jest.fn();
 jest.mock("../roles/FileRowsCard", () => (props) => {
   mockRowsCard(props);
@@ -36,7 +36,7 @@ test("without a project shows the empty state and fetches nothing", () => {
   expect(API.get).not.toHaveBeenCalled();
 });
 
-test("without image folders shows the empty state, no camera/matrix cards", async () => {
+test("without image folders shows the empty state, no camera cards", async () => {
   API.get.mockResolvedValue({ data: [] });
   render(<ImageFoldersPanel projectId={5} />);
   expect(await screen.findByText("No image folders uploaded yet")).toBeInTheDocument();
@@ -63,12 +63,12 @@ test("lists folders newest first with count, date and a LATEST badge", async () 
   expect(folderCard("new")).toHaveAttribute("aria-pressed", "true");
 });
 
-test("camera and matrix cards follow the selected folder, stacked camera first", async () => {
+test("the camera card follows the selected folder; no matrix card here", async () => {
   API.get.mockResolvedValue({ data: IMAGES });
   render(<ImageFoldersPanel projectId={5} />);
-  const camera = await screen.findByText("Image File (.txt) for new");
-  const matrix = screen.getByText("Matrix File (.json) for new");
-  expect(camera.compareDocumentPosition(matrix) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(await screen.findByText("Image File (.txt) for new")).toBeInTheDocument();
+  // The Matrix File is project-wide now (MatrixFileCard on the project page).
+  expect(screen.queryByText(/Matrix File/)).not.toBeInTheDocument();
 
   const cam = lastProps("Image File (.txt)");
   expect(cam).toMatchObject({
@@ -82,12 +82,8 @@ test("camera and matrix cards follow the selected folder, stacked camera first",
   });
   expect(cam.updateUrl(3)).toBe("camera/3/update/");
   expect(cam.deleteUrl(3)).toBe("camera/3/delete/");
-  const mat = lastProps("Matrix File (.json)");
-  expect(mat).toMatchObject({ accept: ".json", listUrl: "projects/5/matrix/" });
-  expect(mat.updateUrl(4)).toBe("matrix/4/update/");
 
   await userEvent.click(folderCard("old"));
   expect(folderCard("old")).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByText("Image File (.txt) for old")).toBeInTheDocument();
-  expect(screen.getByText("Matrix File (.json) for old")).toBeInTheDocument();
 });
