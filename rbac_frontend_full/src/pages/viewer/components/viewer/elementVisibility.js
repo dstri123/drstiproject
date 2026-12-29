@@ -116,6 +116,16 @@ function applyHiddenEdges(mesh, triangles, hiddenExpressIds) {
   edgeGeometry.setDrawRange(0, n);
 }
 
+// Re-apply hiding to edge lines that were rebuilt while elements are hidden.
+export function refreshHiddenEdges(bimModel) {
+  const hidden = HIDDEN_IDS.get(bimModel);
+  if (!hidden?.size) return;
+  bimModel.traverse((child) => {
+    const original = child.isMesh && ORIGINAL_INDEX_CACHE.get(child.geometry);
+    if (original) applyHiddenEdges(child, original, hidden);
+  });
+}
+
 export function applyHiddenElements(bimModel, hiddenNames) {
   if (!bimModel) return;
 

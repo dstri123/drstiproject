@@ -3,18 +3,20 @@ import Header from './Header';
 import IconToolbar from './IconToolbar';
 import ContextPanel from './Sidebar';
 import ViewerTooltip from './ViewerTooltip';
+import { useViewerTheme } from '../styles/viewerTheme';
 
 export default function Layout({ sidebarProps, children, projectSlug }) {
   const [activePanel, setActivePanel] = useState(null);
   const role = localStorage.getItem('role') || 'viewer';
   const rootRef = useRef(null);
+  const { className } = useViewerTheme();
 
   const handleSelectPanel = (id) => {
     setActivePanel(prev => (prev === id ? null : id));
   };
 
   return (
-    <div ref={rootRef} style={{
+    <div ref={rootRef} className={className} style={{
       position: 'fixed',
       inset: 0,
       zIndex: 52,

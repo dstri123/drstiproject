@@ -12,6 +12,7 @@ import {
   Route,
   Table2,
   Sparkles,
+  Settings,
 } from "lucide-react";
 import * as THREE from "three";
 import { useToast } from "../../../../components/ToastContainer";
@@ -34,6 +35,8 @@ import SectionBoxManager from "./sectionbox/SectionBoxManager";
 import ClipBar from "./ClipBar";
 import { exportBlocker, exportCroppedPly } from "./exportPointCloud";
 import LeafletMap from "./LeafletMap";
+import useDisplaySettings from "./useDisplaySettings";
+import DisplaySettingsPanel from "./DisplaySettingsPanel";
 import API from "../../../../api/axios";
 import { Button } from "@/components/ui/button";
 
@@ -124,7 +127,7 @@ function ThreeViewer({
   const sectionPlaneRef = useRef(null);
   // Only one right-rail panel can be open at a time. Opening one closes
   // whichever other panel was open (matches the left IconToolbar's behavior).
-  const [activePanel, setActivePanel] = useState(null); // 'rotate' | 'sectionBox' | 'cameraTable' | 'geoMap' | 'gaussian' | null
+  const [activePanel, setActivePanel] = useState(null); // 'rotate' | 'sectionBox' | 'cameraTable' | 'geoMap' | 'gaussian' | 'display' | null
   // Gaussian-splatting files saved by contributors on the project's data
   // page: { points3d, cameras, trained_ply }, each a { url, name, date }
   // source or null. Loaded in the Gaussian panel section below.
@@ -995,6 +998,14 @@ function ThreeViewer({
     [modelData],
   );
 
+  // ── Display settings (gear icon): background, shadow, edges ─────────────
+  const displayPanelOpen = activePanel === "display";
+  const display = useDisplaySettings(sceneData, {
+    bimModel: modelData.bimModel,
+    bimOpacity: opacity["BIM Model"],
+    onError: error,
+  });
+
   // ── Camera data table (environmental data, read-only) ──────────────────
   // Values are entered by data contributors on the project's upload-data
   // page (Environmental Data card) and stored per project + date. The viewer
@@ -1617,8 +1628,29 @@ function ThreeViewer({
               }}
             />
           )}
+          <FlatToolbarButton
+            icon={
+              <Settings size={16} strokeWidth={displayPanelOpen ? 2.2 : 1.8} />
+            }
+            label="Display settings"
+            active={displayPanelOpen}
+            onClick={(e) => {
+              e.stopPropagation();
+              togglePanel("display");
+            }}
+          />
         </div>
       </div>
+
+      {displayPanelOpen && (
+        <DisplaySettingsPanel
+          settings={display.settings}
+          onChange={display.update}
+          onReset={display.reset}
+          onUploadBackground={display.uploadBackground}
+          uploadUrl={display.uploadUrl}
+        />
+      )}
 
       {gaussianPanelOpen && (
         <div
