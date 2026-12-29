@@ -49,22 +49,12 @@ export default function Sidebar({ isOpen, onClose }) {
         path: "/manager",
         icon: <LayoutDashboard className="w-5 h-5" />,
       },
-      {
-        label: "Photo Folders",
-        path: "/photos",
-        icon: <FolderOpen className="w-5 h-5" />,
-      },
     ],
     project_engineer: [
       {
         label: "Dashboard",
         path: "/engineer",
         icon: <LayoutDashboard className="w-5 h-5" />,
-      },
-      {
-        label: "Photo Folders",
-        path: "/photos",
-        icon: <FolderOpen className="w-5 h-5" />,
       },
     ],
     data_contributor: [

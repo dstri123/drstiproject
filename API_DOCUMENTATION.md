@@ -188,6 +188,26 @@ Authorization: Bearer {access_token}
 Response: 204 No Content
 ```
 
+### Download Project Data (ZIP)
+Project managers and project engineers only (the "Download" button on their dashboard).
+Returns everything data contributors uploaded to the project.
+```
+GET /projects/{id}/download/
+Authorization: Bearer {access_token}
+
+Response: 200 application/zip  (Content-Disposition: attachment; filename="{slug}-data.zip")
+  bim/…                      BIM files
+  pointcloud/…               point clouds
+  camera/{batch}/…           camera files
+  matrix/{batch}/…           matrix files
+  images/{batch}/…           images (original names)
+  gaussian/{kind}/…          Gaussian-splatting files
+  environmental/{date}.csv   environmental data, one CSV per date
+
+403 — not a project manager / engineer
+404 — project not found, or nothing uploaded yet
+```
+
 ---
 
 ## 📁 BIM Data Endpoints
