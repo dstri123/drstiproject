@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import ReactDOM from "react-dom";
 import { Camera, MapPin } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { useViewerTheme } from "../styles/viewerTheme";
 import {
   CancelButton,
   CloseButton,
@@ -66,6 +67,8 @@ export default function IssueFormModal({
     globalId: issue.element_global_id,
   });
 
+  const { className: themeClass } = useViewerTheme();
+
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const submit = async (e) => {
@@ -123,7 +126,7 @@ export default function IssueFormModal({
   };
 
   return ReactDOM.createPortal(
-    <div style={overlay} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={themeClass} style={overlay} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form onSubmit={submit} style={dialog}>
         <div style={header}>
           <MapPin size={15} color="#4f46e5" />

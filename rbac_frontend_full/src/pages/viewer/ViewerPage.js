@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { createProjectSlug, getProjectIdFromSlug } from "@/lib/utils";
 import API from "../../api/axios";
 import Layout from "./layout/Layout";
+import { useViewerTheme } from "./styles/viewerTheme";
 import ThreeViewer from "./components/viewer/ThreeViewer";
 import { applyHiddenElements } from "./components/viewer/elementVisibility";
 import useIssues from "./issues/useIssues";
@@ -1252,6 +1253,7 @@ function MonthCalendar({
   mergeJobFor,
 }) {
   const popupRef = useRef(null);
+  const { className: themeClass } = useViewerTheme();
   const [pos, setPos] = useState({ top: 0, left: 0 });
 
   const dates = Object.keys(uploadsByDate).sort();
@@ -1359,6 +1361,7 @@ function MonthCalendar({
   return ReactDOM.createPortal(
     <div
       ref={popupRef}
+      className={themeClass}
       style={{
         position: "fixed",
         top: pos.top,

@@ -92,7 +92,10 @@ export default function BlenderViewportGizmo({ cameraRef, controlsRef }) {
       // Soft circular backing.
       ctx.beginPath();
       ctx.arc(CENTER, CENTER, AXIS_LEN + 12, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(255,255,255,0.55)";
+      // Also used on the analytics page, which has no dark mode.
+      ctx.fillStyle = ctx.canvas?.closest?.(".viewer-dark")
+        ? "rgba(255,255,255,0.08)"
+        : "rgba(255,255,255,0.55)";
       ctx.fill();
       ctx.lineWidth = 1;
       ctx.strokeStyle = "rgba(148,163,184,0.35)";

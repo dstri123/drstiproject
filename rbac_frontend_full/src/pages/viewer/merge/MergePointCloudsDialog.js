@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom";
 import { Merge, LoaderCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useViewerTheme } from "../styles/viewerTheme";
 import {
   CancelButton,
   CloseButton,
@@ -137,6 +138,7 @@ export default function MergePointCloudsDialog({
   onView,
   onClose,
 }) {
+  const { className: themeClass } = useViewerTheme();
   const [preview, setPreview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -262,6 +264,7 @@ export default function MergePointCloudsDialog({
 
   return ReactDOM.createPortal(
     <div
+      className={themeClass}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

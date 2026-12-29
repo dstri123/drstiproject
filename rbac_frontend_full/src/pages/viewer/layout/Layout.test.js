@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import Layout from "./Layout";
+import { setViewerTheme } from "../styles/viewerTheme";
 
 const mockPanel = { props: null };
 jest.mock("./Sidebar", () => ({
@@ -34,6 +35,17 @@ test("renders header, toolbar and children with no panel open", () => {
   expect(screen.getByText("viewport")).toBeInTheDocument();
   expect(screen.getByText("3D Workspace")).toBeInTheDocument();
   expect(screen.queryByTestId("panel")).not.toBeInTheDocument();
+});
+
+test("dark mode is scoped to the viewer root, not the whole app", () => {
+  renderLayout();
+  const root = screen.getByText("3D Workspace").parentElement.parentElement;
+  expect(root).not.toHaveClass("dark");
+  act(() => setViewerTheme("dark"));
+  expect(root).toHaveClass("dark", "viewer-dark");
+  expect(document.documentElement).not.toHaveClass("dark");
+  act(() => setViewerTheme("light"));
+  expect(root).not.toHaveClass("dark");
 });
 
 test("toolbar opens, switches, toggles and closes the context panel", async () => {
