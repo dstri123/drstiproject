@@ -705,3 +705,85 @@ class FileEndpointPermissionGapTests(ProjectsTestBase):
                for _ in range(2)]
         self.login(self.viewer)
         self.assertEqual(self.client.delete(f"/api/v1/pointcloud/{ids[0]}/delete/").status_code, 403)
+
+
+# ── Download all contributor data as a ZIP ───────────────────────────────────
+class ProjectDataDownloadTests(ProjectsTestBase):
+    def url(self, project_id=None):
+        return f"/api/v1/projects/{project_id or self.project.id}/download/"
+
+    def zip_names(self, response):
+        body = b"".join(response.streaming_content)
+        with zipfile.ZipFile(io.BytesIO(body)) as zf:
+            return {n: zf.read(n) for n in zf.namelist()}
+
+    def seed(self):
+        BIMData.objects.create(project=self.project, description="m", date=D1, file=ifc("model.ifc"))
+        BIMData.objects.create(project=self.project, description="m2", date=D2, file=ifc("model.ifc"))
+        PointCloudData.objects.create(project=self.project, description="s", date=D1, file=las("scan.las"))
+        CameraFile.objects.create(project=self.project, batch_name="Jan", date=D1, file=txt())
+        MatrixFile.objects.create(project=self.project, batch_name="Jan", date=D1, file=js())
+        ProjectImage.objects.create(
+            project=self.project, batch_name="Jan", original_name="DJI_0001.png",
+            image=SimpleUploadedFile("x.png", png_bytes()),
+        )
+        GaussianFile.objects.create(
+            project=self.project, kind="cameras", date=D1, original_name="cameras.txt", file=txt("c.txt"),
+        )
+        EnvironmentalData.objects.create(
+            project=self.project, date=D1, columns=["Temperature", "Humidity"],
+            rows={"DJI_0001.png": {"Temperature": "31.2", "Humidity": "60"}},
+        )
+
+    def test_manager_and_engineer_get_every_upload_in_one_zip(self):
+        self.seed()
+        for role in ("project_manager", "project_engineer"):
+            self.login(self.members[role])
+            r = self.client.get(self.url())
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(r["Content-Type"], "application/zip")
+            self.assertIn('filename="tower-a-data.zip"', r["Content-Disposition"])
+            files = self.zip_names(r)
+            # Both BIM versions are kept (storage may rename the second copy).
+            bims = [n for n in files if n.startswith("bim/")]
+            self.assertEqual(len(bims), 2)
+            self.assertTrue(all(files[n] == b"ISO-10303-21;" for n in bims))
+            self.assertEqual([files[n] for n in files if n.startswith("pointcloud/")], [b"LASF"])
+            self.assertIn("camera/Jan/images.txt", files)
+            self.assertIn("matrix/Jan/matrix.json", files)
+            self.assertIn("images/Jan/DJI_0001.png", files)
+            self.assertIn("gaussian/cameras/cameras.txt", files)
+            csv_text = files["environmental/2026-01-01.csv"].decode()
+            self.assertEqual(csv_text.splitlines(), ["camera_id,Temperature,Humidity", "DJI_0001.png,31.2,60"])
+
+    def test_other_roles_are_refused(self):
+        self.seed()
+        for user in (self.dc, self.members["site_engineer"], self.members["viewer"], self.admin, self.superadmin):
+            self.login(user)
+            self.assertEqual(self.client.get(self.url()).status_code, 403, user.username)
+
+    def test_requires_login(self):
+        self.assertEqual(self.client.get(self.url()).status_code, 401)
+
+    def test_duplicate_names_in_one_folder_are_numbered(self):
+        for _ in range(2):
+            ProjectImage.objects.create(
+                project=self.project, batch_name="Jan", original_name="DJI_0001.png",
+                image=SimpleUploadedFile("x.png", png_bytes()),
+            )
+        self.login(self.members["project_manager"])
+        files = self.zip_names(self.client.get(self.url()))
+        self.assertEqual(sorted(files), ["images/Jan/DJI_0001 (2).png", "images/Jan/DJI_0001.png"])
+
+    def test_empty_project_and_unknown_project(self):
+        self.login(self.members["project_manager"])
+        self.assertEqual(self.client.get(self.url()).status_code, 404)
+        self.assertEqual(self.client.get(self.url(99999)).status_code, 404)
+
+    def test_a_missing_file_on_disk_is_skipped(self):
+        bim = BIMData.objects.create(project=self.project, description="m", date=D1, file=ifc("gone.ifc"))
+        PointCloudData.objects.create(project=self.project, description="s", date=D1, file=las("scan.las"))
+        bim.file.storage.delete(bim.file.name)
+        self.login(self.members["project_engineer"])
+        files = self.zip_names(self.client.get(self.url()))
+        self.assertEqual([n.split("/")[0] for n in files], ["pointcloud"])

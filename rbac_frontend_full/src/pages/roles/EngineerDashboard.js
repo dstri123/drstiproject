@@ -1,3 +1,6 @@
+import ManagerDashboard from "./ManagerDashboard";
+
+// Project engineers see the same project cards as managers (View + Download).
 export default function EngineerDashboard() {
-  return <h2>Project Engineer Dashboard ⚙️</h2>;
+  return <ManagerDashboard />;
 }
